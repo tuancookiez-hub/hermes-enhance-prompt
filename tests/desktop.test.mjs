@@ -59,7 +59,7 @@ test("a saved voice shapes the first click", async () => {
   assert.match(instructions, /Prove it:/);
   assert.doesNotMatch(instructions, /\{voice\}|You are a prompt engineer/);
   assert.equal(input, "REQUEST:\nfix the login page");
-  assert.equal(max_tokens, 1200);
+  assert.equal(max_tokens, mod.internals.REWRITE_TOKENS);
 });
 
 test("later stages keep their own shape whatever the voice", async () => {
@@ -117,4 +117,14 @@ test("a settings save clears the saved voice, and the palette opens the settings
   assert.match(calls().at(-1).params.instructions, /Prove it:/);
   items.find((item) => item.id === "palette-voice").data.run();
   assert.deepEqual(app.navigations, ["/settings?tab=plugins&plugin=enhance-prompt"]);
+});
+
+test("every rewrite gets room for a long brief, and a rewrite near the cap is flagged", async () => {
+  const { REWRITE_TOKENS, nearCap } = mod.internals;
+  assert.ok(REWRITE_TOKENS >= 4096);
+  await enhanceOnce("fix the login page", undefined, 1);
+  await enhanceOnce("fix the login page", undefined, 3);
+  assert.ok(calls().every((call) => call.params.max_tokens === REWRITE_TOKENS));
+  assert.equal(nearCap("Goal: fix it.\n1. Find the bug."), false);
+  assert.equal(nearCap("x".repeat(REWRITE_TOKENS * 4)), true);
 });

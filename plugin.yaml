@@ -1,5 +1,5 @@
 name: enhance-prompt
-version: "0.8.0"
+version: "0.8.1"
 description: "Sparkle beside Send that rewrites the composer draft without sending it, in a voice you pick under Settings > Plugins > enhance-prompt. Click again to deepen the brief. Also registers /enhance and the enhance_prompt tool."
 author: tuancookiez-hub
 homepage: https://github.com/tuancookiez-hub/hermes-enhance-prompt

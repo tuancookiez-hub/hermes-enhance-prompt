@@ -33,6 +33,10 @@ import {
 const MIN_LEN = 8;
 const PLUGIN_ID = "enhance-prompt";
 const AUX_TASK = "enhance_prompt";
+// Room for a long brief. A reasoning model spends part of this on thinking, and
+// llm.oneshot returns only text, so a rewrite that hits the cap is cut off silently.
+const REWRITE_TOKENS = 4096;
+const CUT_NOTE = " It reached the length limit and may be cut off: press Extend to continue, or Revert.";
 const DEFAULT_VOICE = "brief";
 const MAX_CUSTOM_CHARS = 600;
 
@@ -232,7 +236,7 @@ async function oneshot(instructions, input, opts = {}) {
       // With no chat to lend a model, run on the plugin's auxiliary task (reasoning off).
       task: AUX_TASK,
       temperature: opts.temperature ?? 0.2,
-      max_tokens: opts.maxTokens || 1024,
+      max_tokens: opts.maxTokens || REWRITE_TOKENS,
     });
   const scope = profile ? { profile } : {};
   let res;
@@ -360,11 +364,16 @@ async function enhanceOnce(input, signal, stage) {
   const style = stage === 1 ? voiceText(await readVoice()) : null;
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   const text = style
-    ? await oneshot(PROMPTS.base.replace("{voice}", () => style), "REQUEST:\n" + input, { maxTokens: 1200 })
+    ? await oneshot(PROMPTS.base.replace("{voice}", () => style), "REQUEST:\n" + input)
     : await oneshot(SYSTEM + "\n\n" + hint, USER_WRAP.replace("{input}", input));
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   if (!text) throw new Error("the model returned nothing");
   return text;
+}
+
+/** True when a rewrite is about as long as the cap allows (about 4 characters a token), so it was likely cut. */
+function nearCap(text) {
+  return String(text || "").length / 4 >= REWRITE_TOKENS * 0.85;
 }
 
 /* ─── EnhancementButton ─────────────────────────────────────────────────── */
@@ -476,7 +485,8 @@ function EnhanceButton() {
         kind: "info",
         message:
           (STAGE_TOAST[nextStage] || `Stage ${nextStage} appended.`) +
-          " (" + enhanced.length.toLocaleString() + " chars, " + label + ")",
+          " (" + enhanced.length.toLocaleString() + " chars, " + label + ")" +
+          (nearCap(enhanced) ? CUT_NOTE : ""),
       });
 
       after.current = await readDraft();
@@ -527,7 +537,8 @@ function EnhanceButton() {
       host.notify({
         kind: "info",
         message:
-          "Extended (" + extended.length.toLocaleString() + " chars) appended.",
+          "Extended (" + extended.length.toLocaleString() + " chars) appended." +
+          (nearCap(extended) ? CUT_NOTE : ""),
       });
 
       after.current = await readDraft();
@@ -705,7 +716,7 @@ function clickSparkle() {
 }
 
 // For tests/desktop.test.mjs. Desktop only reads the default export.
-export const internals = { enhanceOnce, readVoice, voiceText, clearVoices: () => voiceByProfile.clear() };
+export const internals = { enhanceOnce, readVoice, voiceText, nearCap, REWRITE_TOKENS, clearVoices: () => voiceByProfile.clear() };
 
 /* ─── Plugin entry point ───────────────────────────────────────────────── */
 

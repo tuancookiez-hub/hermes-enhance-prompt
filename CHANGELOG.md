@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.1] — 2026-12-07
+
+### Fixed
+- Long rewrites from the sparkle were cut off. Each Desktop call was capped at 1,024 tokens (1,200 for a voice), and a reasoning model such as Opus spends part of that on thinking, so a detailed brief stopped partway with no error. The cap is now 4,096 tokens for every stage and for Extend. `/enhance` and the tool were not affected.
+- A rewrite that comes close to the cap now says it may be cut off and points to Extend and Revert. `llm.oneshot` returns only text, so the plugin cannot tell for certain.
+
 ## [0.8.0] — 2026-11-12
 
 ### Added
