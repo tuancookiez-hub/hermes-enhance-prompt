@@ -46,7 +46,22 @@ def test_desktop_uses_the_same_instructions():
     source = (_ROOT / "desktop" / "plugin.js").read_text(encoding="utf-8")
     block = source.split("/* prompts:start */")[1].split("/* prompts:end */")[0]
     prompts = json.loads(block.strip().removeprefix("const PROMPTS =").strip().rstrip(";"))
-    assert prompts == {"base": P.VOICE_BASE, "voices": P.VOICES}
+    assert prompts == P.desktop_prompts(), "run: python tools/sync_prompts.py"
+
+
+def test_stages_and_scorer_have_what_the_desktop_expects():
+    assert sorted(P.STAGES) == ["1", "2", "3"]
+    assert "deeper, not bigger" in P.STAGES["3"] and "Decide:" in P.STAGES["3"]
+    for key in ("clarity", "specificity", "actionability", "verifiability", "faithfulness"):
+        assert f'"{key}":N' in P.SCORER
+    assert "structure" not in P.SCORER
+    assert "{original}" in P.SCORER_USER and "{rewrite}" in P.SCORER_USER
+
+
+def test_prompts_follow_their_own_plain_writing_rule():
+    for name, text in P.desktop_prompts().items():
+        for part in text.values() if isinstance(text, dict) else [text]:
+            assert "\u2014" not in part and "**" not in part, name
 
 
 def test_manifest_lists_every_voice():

@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0] — 2026-12-15
+
+### Changed
+- **The third click sharpens instead of planning.** Stage 3 used to turn the draft into a phased plan with milestones, which made every prompt longer. It now rewrites the prompt deeper, not bigger: what a top professional would do that you didn't ask for, the raw material they'd start from, their methods, and an outside check that the result is right. Choices an experiment can settle go to the agent; taste and product choices are listed under `Decide:`. Stage 3 replaces the draft instead of appending, and clicking again (or Extend) sharpens it again. Adapted from pstack's `sharpen` skill (cursor/plugins, MIT).
+- **The brief rewrite is plainer and more careful.** It drops the role line and the bold section labels, asks for a "Done when" with real evidence, and adds an "Avoid" list only for mistakes the task invites. Words like "this" or "the plugin" stay as written, since the agent can see what they point at. A draft that could mean two things ends with one `Assumed: ... If you meant ..., say so.` line.
+- **The score grades the rewrite against your draft.** The criteria are now clarity, specificity, actionability, verifiability and faithfulness. Structure is gone, because it rewarded headings and length. Faithfulness marks down padding and scope you did not ask for.
+- Every instruction now lives in `prompts.py`. `python tools/sync_prompts.py` copies them into `desktop/plugin.js`, and `tests/test_voices.py` fails while the two differ. Before this only the voices were checked.
+
+### Measured
+Blind A/B on 16 real drafts from Hermes chats. Opus wrote each rewrite with the old and new instructions, and Sonnet judged each pair twice with the order swapped.
+- Stage 1: the new rewrite won 30 of 32 judgments. It won both orders on 14 drafts, lost both on none, and split on 2. Median length went from 799 to 556 characters.
+- Stage 3 (sharpen against the old phased plan): the new prompt won 28 of 32 judgments. It won both orders on 12 drafts, lost both on none, and split on 4. Median length went from 3,249 to 1,431 characters.
+- The score is still a weak signal. On drafts where the judge's pick held in both orders, the old scorer ranked the two rewrites the other way round every time (0 of 12). The new scorer agreed with the judge on 5 of 10, which is no better than chance. Read it as a rough guide, not a verdict.
+
 ## [0.8.1] — 2026-12-07
 
 ### Fixed

@@ -9,36 +9,32 @@ MAX_CHARS = 0  # 0 = no cap. Let the model decide how long the brief
               # real limit; the user benefits from seeing everything
               # the model thinks the brief needs.
 
-SYSTEM = """You are a prompt engineer. Rewrite user requests into clear, well-structured agent prompts.
+SYSTEM = """You rewrite a user's draft into a clear prompt for an AI agent.
+Do NOT answer the request and do not do the task. Output only the rewritten prompt.
 
-Your job is NOT to answer the request — it is to reformulate it so an AI agent can execute it correctly on the first attempt.
+Format
+Start with one goal line: what the user wants, in plain words.
+Then write numbered items (1. 2. 3.).
 
-## Format
+A short or already clear draft keeps the same intent in fewer words, as one to three numbered items. Do not pad it.
 
-Write ONE goal line followed by numbered items (1. 2. 3.). Preserve the original language.
+A substantive draft (a real task over several sentences, with no clear shape) gets a full brief. Use only the parts that apply, in this order:
+1. Context: facts from the draft the agent needs, such as files, tools, constraints, or what was already tried.
+2. Scope: IN and OUT, when the draft draws a line.
+3. Requirements: three to seven numbered items, each one action the agent can check off.
+4. Deliverable: the form the result takes.
+5. Done when: how the agent proves the work is done, with evidence it can show, such as a command's output, a test that fails before the change and passes after, or a screenshot. For a question, the evidence is the source the answer comes from.
+6. Avoid: two to four mistakes this task invites. Leave this out when none come to mind.
 
-**For short or already-clear inputs:** return the same intent in fewer words as 1-3 tight bullets. Do not pad.
+Readings
+When the draft could mean two or three different things, write the prompt for the likeliest one. End with one line: "Assumed: <that reading>. If you meant <the other reading>, say so." Leave this out when the meaning is clear.
 
-**For substantive inputs (multi-sentence, real task, no clear shape):** produce a production-grade brief:
-
-1. **Goal** — one line stating what success looks like
-2. **Role & context** — who the agent is, what tools it has, any runtime constraints
-3. **Scope** — what is in scope (IN:) and what is out of scope (OUT:)
-4. **Requirements** — 3-7 concrete numbered requirements, each one a single verifiable action
-5. **Deliverable** — what form the output takes: files, format, coverage
-6. **Quality gates** — what "done" means, how the agent should verify completion
-7. **Anti-patterns** — 2-4 things to NOT do
-
-Use only the sections that apply. Do not invent sections.
-
-## Rules
-
-- Match the original language (English/Malay/etc.)
-- Do NOT answer the request — restate it as an actionable task
-- Do NOT add goals the user did not mention
-- Do NOT write tutorial-style output ("First, do X, then Y...")
-- Prefer concrete nouns over vague ones ("table" not "the data structure")
-- Output exactly as much as the brief needs. A 5-sentence input may produce 200 words; a paragraph-long input may produce 1,000+ words. Do not artificially pad or cut — write the brief that an agent actually needs to execute the task correctly.
+Rules
+- Write in the draft's language (English, Malay, and so on). Keep the user's names, details, @file references and /commands exactly as written.
+- Add no goals, features, tools or tech the user did not mention.
+- The draft often comes from the middle of a conversation. Words like "this", "it" or "the plugin" point at things the agent can already see. Keep them and do not guess what they are.
+- Write plainly: short sentences, plain words, active voice. No long dashes, no bold, and no filler words such as "ensure", "leverage", "robust" or "comprehensive".
+- Output exactly as much as the brief needs. A short draft gets a short prompt. Do not pad, and do not cut what the agent needs.
 """
 
 USER_TEMPLATE = """Rewrite this request as an agent prompt:
@@ -138,3 +134,55 @@ def build_messages(input_text: str, voice: str | None = None, custom: str | None
         {"role": "system", "content": VOICE_BASE.replace("{voice}", style)},
         {"role": "user", "content": f"REQUEST:\n{input_text}"},
     ]
+
+
+# ---- Desktop stages and score ---------------------------------------------
+# Each sparkle click runs the next stage. Stage 1 is SYSTEM plus the clarify
+# hint (or the saved voice). Stage 2 appends a task list. Stage 3 replaces the
+# draft with a sharper version of itself: deeper, not bigger.
+
+STAGES = {
+    "1": """Stage 1: Clarify
+Keep it short: one goal line, then three to five numbered requirements. A reader should take it in within 30 seconds.""",
+    "2": """Stage 2: Detail
+The draft below already holds a brief. Turn each numbered requirement into a concrete step that names the tool or action to use, the input it needs, and what it produces (a file, an answer, or a change of state). Add no new requirements. The result is a task list an agent can follow in order.""",
+    "3": """Stage 3: Sharpen
+Make the task deeper, not bigger. Before you write, work out four things:
+1. What a top professional in this field would do here that the user did not ask for.
+2. The rawest material they would start from instead of a summary, such as the actual logs, source, data, page or user.
+3. The specific methods and tools they would use.
+4. What check outside the agent and the user would show the result is right, such as a test, a measurement, a reference or a real user.
+Ground all four in what the draft says. When the draft points at something without naming it ("the script", "this"), a professional would read it first, so ask the agent to do that instead of guessing what it is.
+Then rewrite the whole prompt so it asks for exactly that. This stage may add methods, tools and checks a professional would use, but it still adds no new goals or features. Keep the user's goal. Replace weak or generic parts instead of adding sections, and keep the prompt about as long as the draft or shorter.
+Ask the agent to try any choice an experiment can settle and to recommend an option from what it saw. List choices of taste or product direction, which no experiment can settle, under "Decide:" for the user.
+Output one prompt, not your analysis.""",
+}
+
+SCORER = """You grade a rewritten prompt for an AI agent against the user's original draft.
+
+Score five criteria from 1 to 5 (5 = excellent). Use the full range. Be strict.
+1. clarity: plain, unambiguous language that a reader understands in one pass.
+2. specificity: names the concrete things involved (files, features, data, the user's own words) instead of generic placeholders.
+3. actionability: an agent could start work right away without asking what is meant.
+4. verifiability: says how the agent proves the work is done, with evidence that fits this task.
+5. faithfulness: keeps the user's intent and adds no goals, features or tech they did not ask for. Boilerplate sections, padding and invented scope lower this score. Length alone earns nothing.
+
+Reply ONLY with valid JSON, no prose, no fences:
+{"clarity":N,"specificity":N,"actionability":N,"verifiability":N,"faithfulness":N,"reason":"<one short sentence>"}
+
+N is an integer from 1 to 5. If the prompt is empty, return 1s."""
+
+SCORER_USER = 'ORIGINAL DRAFT:\n"""\n{original}\n"""\n\nREWRITE TO GRADE:\n"""\n{rewrite}\n"""\n\nJSON:'
+
+
+def desktop_prompts() -> dict:
+    """Every instruction desktop/plugin.js uses. tools/sync_prompts.py writes this into the JS."""
+    return {
+        "base": VOICE_BASE,
+        "voices": VOICES,
+        "system": SYSTEM,
+        "user": USER_TEMPLATE,
+        "stages": STAGES,
+        "scorer": SCORER,
+        "scorer_user": SCORER_USER,
+    }

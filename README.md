@@ -10,7 +10,15 @@ Sparkle beside Send on [Hermes Desktop](https://hermes-agent.nousresearch.com). 
 - Click while spinning to cancel the wait
 - Cmd/Ctrl+Shift+E → **Enhance prompt**
 
-Runs one stateless model call on your **current chat's model**. Same language as the original. Does not invent tech you did not name. Does not answer the question — it expands it.
+Runs one stateless model call on your **current chat's model**. Same language as the original. Does not invent tech you did not name. Does not answer the question. It rewrites it.
+
+## Three clicks
+
+1. **Clarify:** the draft becomes a goal line and a short numbered brief, in the voice you picked.
+2. **Detail:** each requirement becomes a step with its tool, input and output. Appended below the brief.
+3. **Sharpen:** the whole prompt is rewritten deeper, not bigger. It asks for what a top professional would do, the raw material they would start from, their methods, and an outside check that the result is right. Choices an experiment can settle go to the agent; taste and product choices are listed under `Decide:` for you. This click replaces the draft, and clicking again sharpens it again.
+
+The score grades the rewrite against your original draft on clarity, specificity, actionability, verifiability and faithfulness. Padding and invented scope lower it.
 
 ## Demo
 
@@ -26,21 +34,22 @@ Higher-quality MP4: [assets/demo-enhance-prompt.mp4](assets/demo-enhance-prompt.
 
 **Short / already-clear input** → tight 1–3 numbered steps.
 
-**Substantive input** → a production-grade brief, only the sections that apply:
+**Substantive input** → a goal line and a brief, only the parts that apply:
 
-1. Goal
-2. Role & context
-3. Scope (IN / OUT)
-4. Requirements (3–7 numbered, each one action)
-5. Deliverable
-6. Quality gates
-7. Anti-patterns
+1. Context
+2. Scope (IN / OUT)
+3. Requirements (3–7 numbered, each one action)
+4. Deliverable
+5. Done when: the evidence that proves it
+6. Avoid: mistakes this task invites
+
+A draft that could mean two things gets one closing line: `Assumed: ... If you meant ..., say so.` Words like "this" or "the plugin" stay as written, since the agent can see what they point at.
 
 ---
 
 ## Pick a voice
 
-Open Settings > Plugins > enhance-prompt and choose a **Voice**, or use the command palette entry **Enhance prompt: choose voice**. The voice shapes the first click and `/enhance`; later clicks still deepen into a task list and a phased plan. A save applies to the next click with no restart, and each profile keeps its own choice.
+Open Settings > Plugins > enhance-prompt and choose a **Voice**, or use the command palette entry **Enhance prompt: choose voice**. The voice shapes the first click and `/enhance`; later clicks still add a task list and then sharpen the prompt. A save applies to the next click with no restart, and each profile keeps its own choice.
 
 | Voice | What the first click gives you |
 |---|---|

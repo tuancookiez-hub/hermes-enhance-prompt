@@ -2,8 +2,8 @@
  * Enhance Prompt — Desktop plugin
  *
  * Sparkle beside Send. Click to rewrite the composer draft into a
- * structured brief. Click again to deepen into a task list. Click a
- * third time to reframe as a phased plan. A small quality score
+ * structured brief. Click again to add a task list. Click a third time
+ * to sharpen it: deeper, not bigger. A small quality score
  * appears next to the sparkle after a successful rewrite.
  *
  * Each click is one stateless llm.oneshot call on the focused chat's
@@ -53,7 +53,16 @@ const PROMPTS = {
     "detailed": "Write a thorough brief with these headings, in this order: Goal, Context, Requirements, Edge cases, Done when.\nUse \"- \" bullets under each. Spell out what a careful engineer would need to know, but add no features the user did not ask for.",
     "questions": "State the request in one or two plain sentences. In this voice, never state an assumption, even where the rules below say to.\nThen add the line \"Before you start, ask me:\" and one to three short \"- \" questions about what the request leaves open and would change the work, such as which part is meant, how far to go, or what must stay as it is.\nLeave the questions out only when the request already settles all of that.",
     "verify": "State the request in one or two plain sentences.\nThen add the line \"Prove it:\" and two to four \"- \" bullets naming the evidence the agent must show before calling the work done, such as reproducing the problem first, a test that fails before the change and passes after, or the output of a command.\nAsk only for evidence that fits this request."
-  }
+  },
+  "system": "You rewrite a user's draft into a clear prompt for an AI agent.\nDo NOT answer the request and do not do the task. Output only the rewritten prompt.\n\nFormat\nStart with one goal line: what the user wants, in plain words.\nThen write numbered items (1. 2. 3.).\n\nA short or already clear draft keeps the same intent in fewer words, as one to three numbered items. Do not pad it.\n\nA substantive draft (a real task over several sentences, with no clear shape) gets a full brief. Use only the parts that apply, in this order:\n1. Context: facts from the draft the agent needs, such as files, tools, constraints, or what was already tried.\n2. Scope: IN and OUT, when the draft draws a line.\n3. Requirements: three to seven numbered items, each one action the agent can check off.\n4. Deliverable: the form the result takes.\n5. Done when: how the agent proves the work is done, with evidence it can show, such as a command's output, a test that fails before the change and passes after, or a screenshot. For a question, the evidence is the source the answer comes from.\n6. Avoid: two to four mistakes this task invites. Leave this out when none come to mind.\n\nReadings\nWhen the draft could mean two or three different things, write the prompt for the likeliest one. End with one line: \"Assumed: <that reading>. If you meant <the other reading>, say so.\" Leave this out when the meaning is clear.\n\nRules\n- Write in the draft's language (English, Malay, and so on). Keep the user's names, details, @file references and /commands exactly as written.\n- Add no goals, features, tools or tech the user did not mention.\n- The draft often comes from the middle of a conversation. Words like \"this\", \"it\" or \"the plugin\" point at things the agent can already see. Keep them and do not guess what they are.\n- Write plainly: short sentences, plain words, active voice. No long dashes, no bold, and no filler words such as \"ensure\", \"leverage\", \"robust\" or \"comprehensive\".\n- Output exactly as much as the brief needs. A short draft gets a short prompt. Do not pad, and do not cut what the agent needs.\n",
+  "user": "Rewrite this request as an agent prompt:\n\n{input}\n\n---",
+  "stages": {
+    "1": "Stage 1: Clarify\nKeep it short: one goal line, then three to five numbered requirements. A reader should take it in within 30 seconds.",
+    "2": "Stage 2: Detail\nThe draft below already holds a brief. Turn each numbered requirement into a concrete step that names the tool or action to use, the input it needs, and what it produces (a file, an answer, or a change of state). Add no new requirements. The result is a task list an agent can follow in order.",
+    "3": "Stage 3: Sharpen\nMake the task deeper, not bigger. Before you write, work out four things:\n1. What a top professional in this field would do here that the user did not ask for.\n2. The rawest material they would start from instead of a summary, such as the actual logs, source, data, page or user.\n3. The specific methods and tools they would use.\n4. What check outside the agent and the user would show the result is right, such as a test, a measurement, a reference or a real user.\nGround all four in what the draft says. When the draft points at something without naming it (\"the script\", \"this\"), a professional would read it first, so ask the agent to do that instead of guessing what it is.\nThen rewrite the whole prompt so it asks for exactly that. This stage may add methods, tools and checks a professional would use, but it still adds no new goals or features. Keep the user's goal. Replace weak or generic parts instead of adding sections, and keep the prompt about as long as the draft or shorter.\nAsk the agent to try any choice an experiment can settle and to recommend an option from what it saw. List choices of taste or product direction, which no experiment can settle, under \"Decide:\" for the user.\nOutput one prompt, not your analysis."
+  },
+  "scorer": "You grade a rewritten prompt for an AI agent against the user's original draft.\n\nScore five criteria from 1 to 5 (5 = excellent). Use the full range. Be strict.\n1. clarity: plain, unambiguous language that a reader understands in one pass.\n2. specificity: names the concrete things involved (files, features, data, the user's own words) instead of generic placeholders.\n3. actionability: an agent could start work right away without asking what is meant.\n4. verifiability: says how the agent proves the work is done, with evidence that fits this task.\n5. faithfulness: keeps the user's intent and adds no goals, features or tech they did not ask for. Boilerplate sections, padding and invented scope lower this score. Length alone earns nothing.\n\nReply ONLY with valid JSON, no prose, no fences:\n{\"clarity\":N,\"specificity\":N,\"actionability\":N,\"verifiability\":N,\"faithfulness\":N,\"reason\":\"<one short sentence>\"}\n\nN is an integer from 1 to 5. If the prompt is empty, return 1s.",
+  "scorer_user": "ORIGINAL DRAFT:\n\"\"\"\n{original}\n\"\"\"\n\nREWRITE TO GRADE:\n\"\"\"\n{rewrite}\n\"\"\"\n\nJSON:"
 };
 /* prompts:end */
 
@@ -91,80 +100,11 @@ function voiceText({ voice, custom }) {
   return Object.prototype.hasOwnProperty.call(PROMPTS.voices, name) ? PROMPTS.voices[name] : null;
 }
 
-/* ─── Rewrite prompt (inline — must stay in sync with prompts.py) ───────── */
-
-const SYSTEM = `You are a prompt engineer. Rewrite user requests into clear, well-structured agent prompts.
-
-Your job is NOT to answer the request — it is to reformulate it so an AI agent can execute it correctly on the first attempt.
-
-## Format
-
-Write ONE goal line followed by numbered items (1. 2. 3.). Preserve the original language.
-
-**For short or already-clear inputs:** return the same intent in fewer words as 1-3 tight bullets. Do not pad.
-
-**For substantive inputs (multi-sentence, real task, no clear shape):** produce a production-grade brief:
-
-1. **Goal** — one line stating what success looks like
-2. **Role & context** — who the agent is, what tools it has, any runtime constraints
-3. **Scope** — what is in scope (IN:) and what is out of scope (OUT:)
-4. **Requirements** — 3-7 concrete numbered requirements, each one a single verifiable action
-5. **Deliverable** — what form the output takes: files, format, coverage
-6. **Quality gates** — what "done" means, how the agent should verify completion
-7. **Anti-patterns** — 2-4 things to NOT do
-
-Use only the sections that apply. Do not invent sections.
-
-## Rules
-
-- Match the original language (English/Malay/etc.)
-- Do NOT answer the request — restate it as an actionable task
-- Do NOT add goals the user did not mention
-- Do NOT write tutorial-style output ("First, do X, then Y...")
-- Prefer concrete nouns over vague ones ("table" not "the data structure")
-- Output exactly as much as the brief needs. A 5-sentence input may produce 200 words; a paragraph-long input may produce 1,000+ words. Do not artificially pad or cut — write the brief that an agent actually needs to execute the task correctly.`;
-
-const USER_WRAP = `Rewrite this request as an agent prompt:
-
-{input}
-
----`;
-
-/* ─── Stage system prompts ──────────────────────────────────────────────── */
-// Each stage is a distinct *transformation* of the input, not just a
-// longer version of the same thing. The base SYSTEM prompt is the
-// shared style guide; the stage hint tells the model what shape to
-// produce for this pass.
-const STAGE_HINT_CLARIFY = `
-## Stage 1 — Clarify
-Produce a clean, legible brief. One goal line, then 3-5 numbered
-requirements. The output should be a short, dense version of the
-user's intent — readable in 30 seconds.`;
-const STAGE_HINT_DETAIL = `
-## Stage 2 — Detail
-Take the brief above and break each requirement into a concrete
-sub-task. For each numbered item, add:
-- the tool or action the agent should use
-- the context or inputs it needs
-- the deliverable (file, response, or state change)
-
-Result is an executable task list an agent can follow step by step.`;
-const STAGE_HINT_HORIZON = `
-## Stage 3 — Horizon
-Reframe the task as a long-running project. Add:
-- Phases or milestones (numbered, with checkpoints)
-- Dependencies between phases
-- Success criteria per phase (how the agent knows it's done)
-- A time-horizon framing ("end of day", "weekly", "milestone-based")
-
-The result is a phased plan, not a one-shot request. The agent
-should be able to resume from any checkpoint.`;
-
-const STAGE_HINT = {
-  1: STAGE_HINT_CLARIFY,
-  2: STAGE_HINT_DETAIL,
-  3: STAGE_HINT_HORIZON,
-};
+/* ─── Stages ─────────────────────────────────────────────────────────── */
+// Stage 1 clarifies (or speaks in the saved voice). Stage 2 appends a task
+// list. Stage 3 sharpens: it replaces the draft with a deeper version of itself.
+const LAST_STAGE = 3;
+const replacesDraft = (stage) => stage === 1 || stage === 3;
 
 /* ─── RPC helpers ───────────────────────────────────────────────────────── */
 
@@ -267,32 +207,19 @@ function stripQuotes(text) {
 
 /* ─── G-EVAL scorer (LLM-as-judge) ─────────────────────────────────────── */
 
-const SCORER_SYSTEM = `You are an expert evaluator of prompts for an AI coding assistant.
+const CRITERIA = ["clarity", "specificity", "actionability", "verifiability", "faithfulness"];
 
-Score the prompt on five criteria using a 1–5 scale (5 = excellent, 1 = poor).
-Use the full range. Be strict.
+function scorerInput(original, rewrite) {
+  return PROMPTS.scorer_user
+    .replace("{original}", () => String(original || "").slice(0, 4000))
+    .replace("{rewrite}", () => String(rewrite || "").slice(0, 4000));
+}
 
-Criteria:
-1. Clarity (1-5) — Is the language clear, grammatical, and unambiguous?
-2. Specificity (1-5) — Is the task scope well-defined, with concrete details?
-3. Actionability (1-5) — Can an AI take concrete steps from this prompt?
-4. Structure (1-5) — Is it organised (goal line, numbered steps, sections)?
-5. Concreteness (1-5) — Does it name real nouns (file, function, table, api)?
-
-Reply ONLY with valid JSON, no prose, no fences:
-{"clarity":N,"specificity":N,"actionability":N,"structure":N,"concreteness":N,"reason":"<one short sentence>"}
-
-N must be an integer 1..5. If the prompt is empty, return 1s.`;
-
-const SCORER_USER = (label, text) =>
-  `${label}\n\nPROMPT TO EVALUATE:\n"""\n${text.slice(0, 4000)}
-"""\n\nJSON:`;
-
-async function geValScore(label, text) {
+async function geValScore(original, text) {
   if (!text || !text.trim()) {
-    return { total: 0, parts: { clarity: 0, specificity: 0, actionability: 0, structure: 0, concreteness: 0 }, reason: "empty" };
+    return { total: 0, parts: Object.fromEntries(CRITERIA.map((key) => [key, 0])), reason: "empty" };
   }
-  const raw = await oneshot(SCORER_SYSTEM, SCORER_USER(label, text), {
+  const raw = await oneshot(PROMPTS.scorer, scorerInput(original, text), {
     temperature: 0,
     maxTokens: 300,
   });
@@ -311,23 +238,18 @@ function parseScore(raw) {
       if (!Number.isFinite(x)) return 0;
       return Math.max(0, Math.min(5, x));
     };
-    return {
-      clarity: n(j.clarity),
-      specificity: n(j.specificity),
-      actionability: n(j.actionability),
-      structure: n(j.structure),
-      concreteness: n(j.concreteness),
-      reason: typeof j.reason === "string" ? j.reason : "",
-    };
+    const parts = Object.fromEntries(CRITERIA.map((key) => [key, n(j[key])]));
+    return { ...parts, reason: typeof j.reason === "string" ? j.reason : "" };
   } catch {
     return null;
   }
 }
 
-function scaleTo100(parts) {
-  // 5 criteria × 5 = 25. Scale to 0–100.
-  const sum = parts.clarity + parts.specificity + parts.actionability + parts.structure + parts.concreteness;
-  return { total: Math.round((sum / 25) * 100), parts, reason: parts.reason || "" };
+function scaleTo100(scored) {
+  // 5 criteria x 5 = 25. Scale to 0-100.
+  const parts = Object.fromEntries(CRITERIA.map((key) => [key, scored[key]]));
+  const sum = CRITERIA.reduce((total, key) => total + parts[key], 0);
+  return { total: Math.round((sum / 25) * 100), parts, reason: scored.reason || "" };
 }
 
 function scoreClass(s) {
@@ -340,9 +262,7 @@ function scoreTitle(ls) {
   const a = ls.after.parts;
   return [
     ls.after.total + "/100",
-    a.clarity + "/5 clarity · " + a.specificity + "/5 specificity · " +
-      a.actionability + "/5 actionability · " + a.structure + "/5 structure · " +
-      a.concreteness + "/5 concreteness",
+    CRITERIA.map((key) => a[key] + "/5 " + key).join(" · "),
     ls.after.reason || "",
   ]
     .filter(Boolean)
@@ -354,18 +274,18 @@ function scoreTitle(ls) {
 const STAGE_TOAST = {
   1: "Stage 1: clarified brief.",
   2: "Stage 2: detailed task list appended.",
-  3: "Stage 3: phased plan appended.",
+  3: "Stage 3: sharpened. The prompt now asks for what a professional would do.",
 };
 
 async function enhanceOnce(input, signal, stage) {
-  const hint = STAGE_HINT[stage] || STAGE_HINT_CLARIFY;
+  const hint = PROMPTS.stages[stage] || PROMPTS.stages[1];
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   // Stage 1 speaks in the saved voice. Stages 2 and 3 keep their own shape.
   const style = stage === 1 ? voiceText(await readVoice()) : null;
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   const text = style
     ? await oneshot(PROMPTS.base.replace("{voice}", () => style), "REQUEST:\n" + input)
-    : await oneshot(SYSTEM + "\n\n" + hint, USER_WRAP.replace("{input}", input));
+    : await oneshot(PROMPTS.system + "\n\n" + hint, PROMPTS.user.replace("{input}", () => input));
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   if (!text) throw new Error("the model returned nothing");
   return text;
@@ -391,8 +311,8 @@ function EnhanceButton() {
   const backup = useRef(null);
   const after = useRef(null);
   const abort = useRef(null);
-  // 0 = no enhance yet, 1 = clarify done, 2 = detail done, 3 = horizon done.
-  // Subsequent clicks re-run the same stage to append a deeper version.
+  // 0 = no enhance yet, 1 = clarify done, 2 = detail done, 3 = sharpen done.
+  // Clicks after stage 3 sharpen again.
   const stage = useRef(0);
 
   // Tiny helper to push a re-render when we update the ref-only score.
@@ -443,10 +363,8 @@ function EnhanceButton() {
     cancel();
   }, [curSid, cancel]);
 
-  // advance runs the next stage. From a fresh state (stage 0) this
-  // is Stage 1 (clarify). After Stage 1 it runs Stage 2 (detail).
-  // After Stage 2 it runs Stage 3 (horizon). After Stage 3+ it
-  // re-runs Stage 3 with a deeper framing.
+  // advance runs the next stage: clarify, then detail, then sharpen.
+  // After Stage 3 each click sharpens the current draft again.
   const advance = useCallback(async () => {
     const text = await readDraft();
     if (text.length < MIN_LEN) {
@@ -456,7 +374,7 @@ function EnhanceButton() {
       });
       return;
     }
-    const nextStage = Math.min(stage.current + 1, 3);
+    const nextStage = Math.min(stage.current + 1, LAST_STAGE);
     if (stage.current === 0) backup.current = text;
     lastScore.current = null;
     const label = chatModel() ? "chat model: " + chatModel() : "chat model";
@@ -475,10 +393,9 @@ function EnhanceButton() {
 
       // No hard cap on the displayed output. Whatever the model
       // produces is what the user gets.
-      const merged =
-        nextStage === 1
-          ? enhanced
-          : text.trimEnd() + "\n\n---\n\n" + enhanced;
+      const merged = replacesDraft(nextStage)
+        ? enhanced
+        : text.trimEnd() + "\n\n---\n\n" + enhanced;
       await writeDraft(merged);
 
       host.notify({
@@ -494,7 +411,7 @@ function EnhanceButton() {
       stage.current = nextStage;
 
       try {
-        const score = await geValScore("REWRITE", after.current);
+        const score = await geValScore(backup.current, after.current);
         if (ac.signal.aborted) return;
         if (score) {
           lastScore.current = {
@@ -532,12 +449,14 @@ function EnhanceButton() {
       if (ac.signal.aborted) return;
       if (!extended) throw new Error("empty extension");
 
-      const merged = text.trimEnd() + "\n\n" + extended;
+      // Sharpen replaces even on Extend: two sharpened prompts back to back are noise.
+      const merged = currentStage === LAST_STAGE ? extended : text.trimEnd() + "\n\n" + extended;
       await writeDraft(merged);
       host.notify({
         kind: "info",
         message:
-          "Extended (" + extended.length.toLocaleString() + " chars) appended." +
+          (currentStage === LAST_STAGE ? "Sharpened again (" : "Extended (") +
+          extended.length.toLocaleString() + " chars)." +
           (nearCap(extended) ? CUT_NOTE : ""),
       });
 
@@ -545,7 +464,7 @@ function EnhanceButton() {
       setHasBackup(true);
 
       try {
-        const score = await geValScore("REWRITE", after.current);
+        const score = await geValScore(backup.current, after.current);
         if (ac.signal.aborted) return;
         if (score) {
           lastScore.current = {
@@ -607,10 +526,10 @@ function EnhanceButton() {
     if (enhancing) return "Enhancing… click to cancel";
     if (hasBackup) {
       if (stage.current === 1)
-        return "Stage 2: break into detailed task list";
+        return "Stage 2: break into a task list";
       if (stage.current === 2)
-        return "Stage 3: convert to phased plan";
-      return "Stage 3: deepen the phased plan";
+        return "Stage 3: sharpen (deeper, not bigger)";
+      return "Sharpen again";
     }
     return "Enhance prompt (Stage 1, in the voice set in Settings). Runs on the " + modelLabel + ".";
   })();
@@ -681,7 +600,7 @@ function EnhanceButton() {
       // same stage without jumping to the next.
       hasBackup && !enhancing
         ? jsx(Tip, {
-            label: "Extend (re-run current stage, append result)",
+            label: stage.current === LAST_STAGE ? "Sharpen again (replaces the draft)" : "Extend (re-run current stage, append result)",
             children: jsx(Button, {
               "aria-label": "Extend prompt",
               className: cn(
@@ -716,7 +635,7 @@ function clickSparkle() {
 }
 
 // For tests/desktop.test.mjs. Desktop only reads the default export.
-export const internals = { enhanceOnce, readVoice, voiceText, nearCap, REWRITE_TOKENS, clearVoices: () => voiceByProfile.clear() };
+export const internals = { enhanceOnce, readVoice, voiceText, nearCap, geValScore, replacesDraft, REWRITE_TOKENS, clearVoices: () => voiceByProfile.clear() };
 
 /* ─── Plugin entry point ───────────────────────────────────────────────── */
 

@@ -19,8 +19,8 @@ beforeEach(() => {
 test("with no voice saved, the first click is the original brief rewrite", async () => {
   assert.equal(await enhanceOnce("fix the login page", undefined, 1), "Rewritten.");
   const { instructions, input, session_id } = calls()[0].params;
-  assert.match(instructions, /You are a prompt engineer/);
-  assert.match(instructions, /Stage 1 — Clarify/);
+  assert.match(instructions, /You rewrite a user's draft/);
+  assert.match(instructions, /Stage 1: Clarify/);
   assert.match(input, /Rewrite this request as an agent prompt:\n\nfix the login page/);
   assert.equal(session_id, "s1");
 });
@@ -57,7 +57,7 @@ test("a saved voice shapes the first click", async () => {
   await enhanceOnce("fix the login page", undefined, 1);
   const { instructions, input, max_tokens } = calls()[0].params;
   assert.match(instructions, /Prove it:/);
-  assert.doesNotMatch(instructions, /\{voice\}|You are a prompt engineer/);
+  assert.doesNotMatch(instructions, /\{voice\}|You rewrite a user's draft/);
   assert.equal(input, "REQUEST:\nfix the login page");
   assert.equal(max_tokens, mod.internals.REWRITE_TOKENS);
 });
@@ -65,7 +65,7 @@ test("a saved voice shapes the first click", async () => {
 test("later stages keep their own shape whatever the voice", async () => {
   app.settings = { voice: "questions" };
   await enhanceOnce("fix the login page", undefined, 2);
-  assert.match(calls()[0].params.instructions, /Stage 2 — Detail/);
+  assert.match(calls()[0].params.instructions, /Stage 2: Detail/);
   assert.equal(reads().length, 0);
 });
 
@@ -86,7 +86,7 @@ test("an empty custom voice, an unknown voice or unreadable settings keep the br
     app.requests = [];
     setup();
     await enhanceOnce("fix the login page", undefined, 1);
-    assert.match(calls()[0].params.instructions, /You are a prompt engineer/);
+    assert.match(calls()[0].params.instructions, /You rewrite a user's draft/);
   }
 });
 
@@ -127,4 +127,24 @@ test("every rewrite gets room for a long brief, and a rewrite near the cap is fl
   assert.ok(calls().every((call) => call.params.max_tokens === REWRITE_TOKENS));
   assert.equal(nearCap("Goal: fix it.\n1. Find the bug."), false);
   assert.equal(nearCap("x".repeat(REWRITE_TOKENS * 4)), true);
+});
+
+test("stage 3 sharpens, and only clarify and sharpen replace the draft", async () => {
+  app.settings = { voice: "questions" };
+  await enhanceOnce("fix the login page", undefined, 3);
+  assert.match(calls()[0].params.instructions, /Stage 3: Sharpen/);
+  assert.match(calls()[0].params.instructions, /deeper, not bigger/);
+  const { replacesDraft } = mod.internals;
+  assert.deepEqual([1, 2, 3].map(replacesDraft), [true, false, true]);
+});
+
+test("the score grades the rewrite against the original draft on five criteria", async () => {
+  app.reply = '{"clarity":5,"specificity":4,"actionability":4,"verifiability":2,"faithfulness":5,"reason":"No proof step."}';
+  const score = await mod.internals.geValScore("fix teh login", "Fix the login.\n1. Find the bug.");
+  const { instructions, input } = calls()[0].params;
+  assert.match(instructions, /faithfulness/);
+  assert.match(input, /ORIGINAL DRAFT:\n"""\nfix teh login/);
+  assert.match(input, /REWRITE TO GRADE:\n"""\nFix the login\./);
+  assert.equal(score.total, 80);
+  assert.deepEqual(Object.keys(score.parts), ["clarity", "specificity", "actionability", "verifiability", "faithfulness"]);
 });
