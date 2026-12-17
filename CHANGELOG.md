@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.11.0] — 2026-12-17
+
+### Added
+- **Read recent chat** setting, off by default. When on, the sparkle reads the focused chat and sends its last three turns with the draft: what you typed and the agent's replies, shortened, with no tool output, attached files or hidden notes. The rewrite then names what "this" and "it" refer to and carries over what you already decided. The text goes only to the same model call as the draft. It applies to the `sharpen` and `quick` voices. `/enhance` and the `enhance_prompt` tool never read the chat.
+- The toast says when a rewrite read the recent chat, and the score is told what the rewriter saw, so details taken from the chat do not count as invented.
+
+### Measured
+Replay on real prompts. From 240 typed prompts in 42 Hermes chats, a model found 29 that the agent had misread, judging by the user's next message. Each was rewritten with and without the recent chat (Sonnet writing, Sonnet judging against what the user turned out to want).
+- With the recent chat, the rewrite asked for the right thing in 6 and flagged the misread point for the user in 9 more: 15 of 29. Without it: 5 fixed, 2 flagged, 3 not judged, out of 29.
+- On the 7 misreads whose answer was already in the conversation: 5 of 7 with the chat, 1 of 7 without.
+- It still makes clear prompts bigger. On 8 prompts the agent had understood, the rewrite with the chat asked for more work in 6 and different work in 2. Skip the sparkle on quick replies and questions.
+- Limits: graded by a model, not re-run in fresh sessions, and 8 is a small sample.
+
+## [0.10.0] — 2026-12-17
+
+### Changed
+- **One click.** The sparkle rewrites the draft once, with the sharpen instructions that used to be the third click. The Clarify and Detail stages and the Extend button are gone. Clicking again rewrites the current draft once more, and Revert restores what you typed.
+- **`sharpen` and `quick` voices.** `sharpen` is the new default. `quick` is the short goal line and numbered brief that used to be the first click. A saved `brief` voice now sharpens; pick `quick` to keep the old first-click result. `/enhance` and the `enhance_prompt` tool follow the same setting.
+- The rewrite no longer guesses where a named thing lives or what kind of thing it is. It asks the agent to find out first.
+
+### Measured
+End-to-end test of the default rewrite. A fresh Claude Sonnet agent did 8 small coding tasks from the short draft and from the enhanced prompt (written by Opus), 5 runs per side, 80 runs in all. Tests the agent never saw graded the result. The enhanced side's cost and time include the rewrite call.
+- The code was not more correct. The asked-for fix passed in 35 of 35 enhanced runs and 34 of 35 raw runs. These tasks are small enough that the agent solves them from a short draft.
+- The report was better backed. On a 0 to 2 scale for evidence shown (a command with its output, or before and after numbers), enhanced runs averaged 1.89 and raw runs 0.97. Enhanced runs added or changed a test in 33 of 40 runs, raw runs in 20 of 40. A blind judge (Opus, each pair in both orders) preferred the enhanced result in 31 of 40 pairs and the raw result in 7.
+- It costs more. Mean cost per task went from $0.028 to $0.052 (1.9 times; the rewrite call is $0.007 of that), output tokens rose 2.1 times and time 2.7 times. The rewrite call itself took 3 to 6 seconds.
+- Side effect on Windows: in 20 of 40 enhanced runs the agent edited files with a shell script instead of its edit tool, which rewrote those files' line endings. No raw run did.
+- Limits: small repos, one agent model, one machine, and a model as the judge.
+
+## [0.9.0] — 2026-12-17
+
+### Changed
+- **The third click sharpens instead of planning.** Stage 3 used to turn the draft into a phased plan with milestones, which made every prompt longer. It now rewrites the prompt deeper, not bigger: what a top professional would do that you didn't ask for, the raw material they'd start from, their methods, and an outside check that the result is right. Choices an experiment can settle go to the agent; taste and product choices are listed under `Decide:`. Stage 3 replaces the draft instead of appending, and clicking again (or Extend) sharpens it again. Adapted from pstack's `sharpen` skill (cursor/plugins, MIT).
+- **The brief rewrite is plainer and more careful.** It drops the role line and the bold section labels, asks for a "Done when" with real evidence, and adds an "Avoid" list only for mistakes the task invites. Words like "this" or "the plugin" stay as written, since the agent can see what they point at. A draft that could mean two things ends with one `Assumed: ... If you meant ..., say so.` line.
+- **The score grades the rewrite against your draft.** The criteria are now clarity, specificity, actionability, verifiability and faithfulness. Structure is gone, because it rewarded headings and length. Faithfulness marks down padding and scope you did not ask for.
+- Every instruction now lives in `prompts.py`. `python tools/sync_prompts.py` copies them into `desktop/plugin.js`, and `tests/test_voices.py` fails while the two differ. Before this only the voices were checked.
+
+### Measured
+Blind A/B on 16 real drafts from Hermes chats. Opus wrote each rewrite with the old and new instructions, and Sonnet judged each pair twice with the order swapped.
+- Stage 1: the new rewrite won 30 of 32 judgments. It won both orders on 14 drafts, lost both on none, and split on 2. Median length went from 799 to 556 characters.
+- Stage 3 (sharpen against the old phased plan): the new prompt won 28 of 32 judgments. It won both orders on 12 drafts, lost both on none, and split on 4. Median length went from 3,249 to 1,431 characters.
+- The score is still a weak signal. On drafts where the judge's pick held in both orders, the old scorer ranked the two rewrites the other way round every time (0 of 12). The new scorer agreed with the judge on 5 of 10, which is no better than chance. Read it as a rough guide, not a verdict.
+
 ## [0.8.1] — 2026-12-07
 
 ### Fixed

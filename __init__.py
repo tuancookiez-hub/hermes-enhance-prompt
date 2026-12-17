@@ -11,8 +11,8 @@ This file does the agent-side half: registers a ``/enhance`` slash command and
 a ``enhance_prompt`` tool so the same rewrite logic is callable from the CLI,
 the gateway, MCP hosts, and any other surface that picks up agent plugins.
 
-The Desktop sparkle and the agent tool share the same SYSTEM + USER_WRAP
-templates in ``prompts.py`` so behaviour stays identical.
+The Desktop sparkle and the agent tool share the instructions in
+``prompts.py`` (``tools/sync_prompts.py`` copies them into the JS).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from typing import Any, Dict
 
 from .prompts import DEFAULT_VOICE, MAX_CHARS, build_messages, strip_wrappers
 
-__version__ = "0.8.1"
+__version__ = "0.11.0"
 logger = logging.getLogger(__name__)
 
 TOOL_NAME = "enhance_prompt"
@@ -31,9 +31,9 @@ AUX_TASK = "enhance_prompt"
 TIMEOUT_SECS = 90
 _task: str | None = None  # set in register() when the auxiliary task exists
 TOOL_DESCRIPTION = (
-    "Rewrite a user prompt into a clearer, more specific version as a short "
-    "goal line followed by a numbered task list (1. 2. 3.). Matches the "
-    "original language. Does not answer the request."
+    "Rewrite a user prompt into a sharper agent prompt: a goal line, numbered "
+    "steps, how to prove the work is done, and choices left for the user. "
+    "Matches the original language. Does not answer the request."
 )
 
 SCHEMA: Dict[str, Any] = {
@@ -179,7 +179,7 @@ def register(ctx) -> None:
     )
     ctx.register_command(
         name="enhance",
-        description="Rewrite a prompt as a numbered task list. Usage: /enhance <text>",
+        description="Rewrite a prompt into a sharper agent prompt. Usage: /enhance <text>",
         handler=lambda raw: _slash_enhance(ctx, raw),
         args_hint="<prompt text>",
     )

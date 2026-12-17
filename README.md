@@ -4,47 +4,79 @@
 
 Sparkle beside Send on [Hermes Desktop](https://hermes-agent.nousresearch.com). Click it to rewrite the composer draft. It does **not** send the message.
 
-- Messy draft → sparkle → numbered agent brief
-- Score on the button: `40→72` (before → after)
+- Messy draft → sparkle → a sharper prompt, in one click
+- A score out of 100 appears on the button after a rewrite (a rough guide)
 - Click the discard icon to revert (replaces the draft, does not append)
 - Click while spinning to cancel the wait
 - Cmd/Ctrl+Shift+E → **Enhance prompt**
 
-Runs one stateless model call on your **current chat's model**. Same language as the original. Does not invent tech you did not name. Does not answer the question — it expands it.
+Runs one stateless model call on your **current chat's model**. Same language as the original. Does not invent tech you did not name. Does not answer the question. It rewrites it.
+
+## One click
+
+The sparkle rewrites the draft once, deeper, not bigger. The rewrite asks for what a top professional would do, the raw material they would start from, their methods, and an outside check that the result is right. Choices an experiment can settle go to the agent; taste and product choices are listed under `Decide:` for you. Read it before you send: it states any guess as `Assumed: ...`, and you can fix a wrong guess in the composer.
+
+Click again to rewrite the current draft once more. The discard icon restores what you typed. For a light cleanup instead, pick the `quick` voice.
+
+## Read recent chat (optional, off by default)
+
+A draft typed in the middle of a chat often says "this" or "it". With only the draft, the rewrite has to guess what you mean. Turn on **Read recent chat** under Settings > Plugins > enhance-prompt and the sparkle sends the last three turns of the chat you are in with the draft: what you typed and the agent's replies, shortened. Tool output, attached files and hidden notes are left out. The rewrite then names what you are pointing at and carries over what you already decided.
+
+- The text goes to the same model call as the draft, on the model your chat already uses. It goes nowhere else and is not stored.
+- It applies to the `sharpen` and `quick` voices. The other voices, `/enhance` and the `enhance_prompt` tool never read the chat.
+- Each click costs roughly 500 to 1,300 more input tokens.
+
+On 29 real prompts that an agent had misread, the rewrite fixed or flagged the misread point in 15 with the recent chat and in 7 without it.
+
+The score grades the rewrite against your original draft on clarity, specificity, actionability, verifiability and faithfulness. Padding and invented scope lower it.
 
 ## Demo
 
 ![Enhance Prompt demo](assets/demo-enhance-prompt.gif)
 
-Messy draft → sparkle → numbered ask. It does not send.
+A few words become a sharper prompt. Nothing is sent until you press Send.
 
-Higher-quality MP4: [assets/demo-enhance-prompt.mp4](assets/demo-enhance-prompt.mp4)
+Full film (2 min 20 s): [assets/demo-enhance-prompt.mp4](assets/demo-enhance-prompt.mp4). It shows three real tasks run twice, once from the short draft and once from the sharpened prompt, the reports side by side, what sharpen adds to the prompt, Read recent chat, Revert and what it costs.
+
+### What the tests showed
+
+Eight small coding tasks, five runs per side, same model, hidden checks:
+
+| | Short draft | Sharpened |
+|---|---|---|
+| The asked-for fix passed | 34 of 35 | 35 of 35 |
+| Runs that added or updated a test | 20 of 40 | 33 of 40 |
+| Proof shown in the report (0 to 2) | 0.97 | 1.89 |
+| Blind judge preferred the result (40 pairs) | 7 | 31 |
+| Mean cost per task, rewrite included | 2.8¢ | 5.2¢ |
+
+On the two vaguer tasks, the sharpened runs followed the rule in the README for the invoice total (5 of 5 against 4 of 5), and measured "why is search so slow" (5 of 5 against 3 of 5). On small tasks the fix was usually right either way; what sharpen buys is proof, tests and fewer surprises. Limits: small repos, one model, a model judge.
 
 ---
 
 ## What the rewrite looks like
 
-**Short / already-clear input** → tight 1–3 numbered steps.
+A goal line, then numbered steps. A longer draft gets a brief with only the parts that apply:
 
-**Substantive input** → a production-grade brief, only the sections that apply:
+1. Context
+2. Scope (IN / OUT)
+3. Requirements (3–7 numbered, each one action)
+4. Deliverable
+5. Done when: the evidence that proves it
+6. Avoid: mistakes this task invites
 
-1. Goal
-2. Role & context
-3. Scope (IN / OUT)
-4. Requirements (3–7 numbered, each one action)
-5. Deliverable
-6. Quality gates
-7. Anti-patterns
+A draft that could mean two things gets one closing line: `Assumed: ... If you meant ..., say so.` Words like "this" or "the plugin" stay as written, since the agent can see what they point at.
 
 ---
 
 ## Pick a voice
 
-Open Settings > Plugins > enhance-prompt and choose a **Voice**, or use the command palette entry **Enhance prompt: choose voice**. The voice shapes the first click and `/enhance`; later clicks still deepen into a task list and a phased plan. A save applies to the next click with no restart, and each profile keeps its own choice.
+Open Settings > Plugins > enhance-prompt and choose a **Voice**, or use the command palette entry **Enhance prompt: choose voice**. The voice shapes the sparkle, `/enhance` and the `enhance_prompt` tool. A save applies to the next click with no restart, and each profile keeps its own choice.
 
-| Voice | What the first click gives you |
+| Voice | What a click gives you |
 |---|---|
-| `brief` (default) | The goal line and numbered brief described above |
+| `sharpen` (default) | The deeper prompt described above |
+| `quick` | A short goal line and three to five numbered requirements |
 | `structured` | Goal, Context, Steps, Constraints and Done when headings |
 | `concise` | One short, direct paragraph |
 | `detailed` | A full brief with requirements and edge cases |
@@ -76,7 +108,7 @@ Prove it:
 - Show the API remains unchanged.
 ```
 
-Every voice keeps the language of your request, your names and details, and any `@file` references or `/commands`, and adds no features you didn't ask for. An empty custom voice falls back to `brief`.
+Every voice keeps the language of your request, your names and details, and any `@file` references or `/commands`, and adds no features you didn't ask for. An empty custom voice falls back to `sharpen`.
 
 ## Install
 
@@ -95,9 +127,9 @@ In a new chat, and for `/enhance` and the `enhance_prompt` tool, it runs on the 
 
 ## Disclosure
 
-Each sparkle click runs **one stateless `llm.oneshot` call** on your gateway, using the current chat's model. It is not an agent turn: no tools run and nothing lands in a session you cannot see, so a draft that reads like a task cannot make it execute anything. The optional score is a second short call. Cancel stops the wait; the in-flight call may still finish. The plugin sends nothing to a third party, does not send the composer message, stores no credentials, has no telemetry and no self-update. Drafts under 8 characters are ignored.
+Each sparkle click runs **one stateless `llm.oneshot` call** on your gateway, using the current chat's model. With **Read recent chat** on (off by default), the click first reads the focused chat with `session.history` and includes its last three turns in that call. It is not an agent turn: no tools run and nothing lands in a session you cannot see, so a draft that reads like a task cannot make it execute anything. The optional score is a second short call. Cancel stops the wait; the in-flight call may still finish. The plugin sends nothing to a third party, does not send the composer message, stores no credentials, has no telemetry and no self-update. Drafts under 8 characters are ignored.
 
-Your voice choice is saved in `config.yaml` under `plugins.entries.enhance-prompt.settings`. With a voice other than `brief`, only your draft and that voice's instructions are sent. Reading the setting is a local call to your own gateway (`plugins.manage list`), cached until you save.
+Your voice choice is saved in `config.yaml` under `plugins.entries.enhance-prompt.settings`. With a voice other than `sharpen` or `quick`, only your draft and that voice's instructions are sent. Reading the setting is a local call to your own gateway (`plugins.manage list`), cached until you save.
 
 ## License
 

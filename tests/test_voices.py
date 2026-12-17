@@ -23,10 +23,16 @@ sys.modules["enhance_prompt_voices"] = I
 _ISPEC.loader.exec_module(I)
 
 
-def test_brief_is_the_default_and_unchanged():
-    for voice in (None, "", "brief", "BRIEF", "friendly", "nonsense"):
+def test_sharpen_is_the_default_and_the_fallback():
+    for voice in (None, "", "sharpen", "SHARPEN", "brief", "friendly", "nonsense"):
         assert P.voice_text(voice) is None
-        assert P.build_messages("fix the login", voice)[0]["content"] == P.SYSTEM
+        assert P.build_messages("fix the login", voice)[0]["content"] == P.MODES["sharpen"]
+
+
+def test_quick_is_the_short_brief():
+    assert P.voice_text("quick") is None
+    assert P.build_messages("fix the login", "Quick")[0]["content"] == P.MODES["quick"]
+    assert P.MODES["quick"] != P.MODES["sharpen"]
 
 
 def test_each_voice_uses_its_own_instructions():
@@ -46,13 +52,41 @@ def test_desktop_uses_the_same_instructions():
     source = (_ROOT / "desktop" / "plugin.js").read_text(encoding="utf-8")
     block = source.split("/* prompts:start */")[1].split("/* prompts:end */")[0]
     prompts = json.loads(block.strip().removeprefix("const PROMPTS =").strip().rstrip(";"))
-    assert prompts == {"base": P.VOICE_BASE, "voices": P.VOICES}
+    assert prompts == P.desktop_prompts(), "run: python tools/sync_prompts.py"
+
+
+def test_modes_and_scorer_have_what_the_desktop_expects():
+    assert list(P.MODES) == ["sharpen", "quick"] and P.DEFAULT_VOICE == "sharpen"
+    assert all(text.startswith(P.SYSTEM) for text in P.MODES.values())
+    assert "deeper, not bigger" in P.MODES["sharpen"] and "Decide:" in P.MODES["sharpen"]
+    assert not set(P.MODES) & set(P.VOICES)
+    for key in ("clarity", "specificity", "actionability", "verifiability", "faithfulness"):
+        assert f'"{key}":N' in P.SCORER
+    assert "structure" not in P.SCORER
+    assert "{original}" in P.SCORER_USER and "{rewrite}" in P.SCORER_USER
+
+
+def test_prompts_follow_their_own_plain_writing_rule():
+    for name, text in P.desktop_prompts().items():
+        for part in text.values() if isinstance(text, dict) else [text]:
+            assert "\u2014" not in part and "**" not in part, name
+
+
+def test_reading_the_chat_is_opt_in_and_only_the_sparkle_does_it():
+    manifest = (_ROOT / "plugin.yaml").read_text(encoding="utf-8")
+    block = manifest.split("  read_chat:")[1].split("  custom_voice:")[0]
+    assert "type: bool" in block and "default: false" in block
+    assert "Conversation" not in P.build_messages("fix the login", "sharpen")[0]["content"]
+    assert "{conversation}" in P.CONTEXT_USER and "{conversation}" in P.SCORER_CONTEXT
+    source = (_ROOT / "__init__.py").read_text(encoding="utf-8")
+    assert "CONTEXT_RULES" not in source and "session.history" not in source
 
 
 def test_manifest_lists_every_voice():
     manifest = (_ROOT / "plugin.yaml").read_text(encoding="utf-8")
     choices = re.search(r"choices: \[(.*?)\]", manifest).group(1).replace(" ", "").split(",")
-    assert choices == ["brief", *P.VOICES, "custom"]
+    assert choices == [*P.MODES, *P.VOICES, "custom"]
+    assert re.search(r"default: (\w+)", manifest).group(1) == P.DEFAULT_VOICE
 
 
 class _Reply:
@@ -76,9 +110,9 @@ def test_command_and_tool_read_the_saved_voice_each_time():
     ctx = _Ctx({"voice": "verify"})
     I._slash_enhance(ctx, "fix the login page")
     assert "Prove it:" in ctx.sent[-1][0]["content"]
-    ctx.settings["voice"] = "brief"
+    ctx.settings["voice"] = "quick"
     I._tool_handler(ctx, {"input": "fix the login page"})
-    assert ctx.sent[-1][0]["content"] == P.SYSTEM
+    assert ctx.sent[-1][0]["content"] == P.MODES["quick"]
 
 
 def test_register_adds_a_reasoning_off_task_and_rewrites_use_it():
@@ -108,14 +142,14 @@ def test_register_adds_a_reasoning_off_task_and_rewrites_use_it():
         I._task = None
 
 
-def test_a_failing_settings_read_keeps_the_brief_rewrite():
+def test_a_failing_settings_read_still_sharpens():
     class Broken(_Ctx):
         def get_config(self, key, default=None):
             raise RuntimeError("no settings")
 
     ctx = Broken({})
     I._slash_enhance(ctx, "fix the login page")
-    assert ctx.sent[-1][0]["content"] == P.SYSTEM
+    assert ctx.sent[-1][0]["content"] == P.MODES["sharpen"]
 
 
 if __name__ == "__main__":

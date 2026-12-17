@@ -1,6 +1,6 @@
 name: enhance-prompt
-version: "0.8.1"
-description: "Sparkle beside Send that rewrites the composer draft without sending it, in a voice you pick under Settings > Plugins > enhance-prompt. Click again to deepen the brief. Also registers /enhance and the enhance_prompt tool."
+version: "0.11.0"
+description: "Sparkle beside Send that rewrites the composer draft into a sharper prompt without sending it. One click is all it takes; a voice under Settings > Plugins > enhance-prompt changes the style. Also registers /enhance and the enhance_prompt tool."
 author: tuancookiez-hub
 homepage: https://github.com/tuancookiez-hub/hermes-enhance-prompt
 license: MIT
@@ -14,10 +14,15 @@ capabilities: []
 config_schema:
   voice:
     type: str
-    choices: [brief, structured, concise, detailed, questions, verify, custom]
-    default: brief
+    choices: [sharpen, quick, structured, concise, detailed, questions, verify, custom]
+    default: sharpen
     label: Voice
-    description: "How the first click rewrites. brief: the original goal line and numbered brief. structured: Goal, Context, Steps, Constraints, Done when. concise: one short paragraph. detailed: a full brief with edge cases. questions: the request, then what the agent should ask you before starting. verify: the request, then the proof the agent must show when done. custom: uses Custom voice below. Later clicks still deepen into a task list and a phased plan."
+    description: "How the sparkle rewrites. sharpen (default): a deeper prompt that asks for what a top professional would do and how to check the result. quick: a short goal line and numbered brief. structured: Goal, Context, Steps, Constraints, Done when. concise: one short paragraph. detailed: a full brief with edge cases. questions: the request, then what the agent should ask you before starting. verify: the request, then the proof the agent must show when done. custom: uses Custom voice below."
+  read_chat:
+    type: bool
+    default: false
+    label: Read recent chat
+    description: "Off by default. When on, the sparkle sends the last three turns of the chat you are in (what you typed and the agent's replies, shortened, with no tool output) to the same model call as the draft, so the rewrite knows what \"this\" and \"it\" refer to. Applies to the sharpen and quick voices. The text goes only to the model your chat already uses. /enhance and the enhance_prompt tool never read the chat."
   custom_voice:
     type: str
     default: ""

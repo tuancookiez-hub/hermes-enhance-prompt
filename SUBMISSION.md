@@ -2,7 +2,7 @@
 
 ## What it does
 
-A sparkle beside Send rewrites the composer draft into a structured brief without sending it. Further clicks deepen the brief. `/enhance` and the `enhance_prompt` tool do the same rewrite from the agent.
+A sparkle beside Send rewrites the composer draft into a sharper prompt without sending it, in one click. Revert puts the original back. An optional setting, off by default, lets the rewrite read the last three turns of the focused chat. `/enhance` and the `enhance_prompt` tool do the same rewrite from the agent.
 
 ## Hermes surfaces used
 
