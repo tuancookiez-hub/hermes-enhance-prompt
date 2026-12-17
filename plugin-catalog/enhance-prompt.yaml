@@ -1,18 +1,18 @@
 name: enhance-prompt
 repo: https://github.com/tuancookiez-hub/hermes-enhance-prompt
-sha: 347dce955d3855031253708c0d2a80510d466dbf
-version: "0.8.1"
+sha: 37293f7d7ebf49096c81df65a8ae88e2aa03cb92
+version: "0.11.1"
 requires_hermes: ">=0.23.0"
 title: Enhance Prompt
 description: "A sparkle beside Send that rewrites the composer draft in place without sending it, in one click: a deeper prompt that asks for what a professional would do and for proof the work is done, with a one-click revert back to the original. Other voices (quick, structured, concise, detailed, questions, verify, or your own words) are under Settings > Plugins > enhance-prompt. Also registers the `/enhance` slash command and the `enhance_prompt` tool for the same rewrite from the agent, in the same voice. Draft read and write go through `host.composer`, so `@file` and `/command` chips survive. Disclosure — every click runs one stateless `llm.oneshot` call on your own gateway with the focused chat's model (the plugin's `enhance_prompt` auxiliary task, reasoning off, when no chat is focused), followed by a second short call to score the result, so it spends your model credits. It is not an agent turn: no tools run and nothing is written to a session you cannot see. Only the draft and the chosen voice's instructions are sent, unless you turn on the Read recent chat setting (off by default), which also reads the focused chat with `session.history` and sends its last three turns, shortened and without tool output, in the same call; the voice setting is read from your own gateway with `plugins.manage list`. It overrides no model, sends nothing to a third party, never sends the composer message, and carries no telemetry, no credentials and no self-update."
 maintainer: tuancookiez-hub
 tier: community
 category: desktop
-docs_url: https://github.com/tuancookiez-hub/hermes-enhance-prompt/blob/347dce955d3855031253708c0d2a80510d466dbf/README.md
+docs_url: https://github.com/tuancookiez-hub/hermes-enhance-prompt/blob/37293f7d7ebf49096c81df65a8ae88e2aa03cb92/README.md
 readme: true
-image: https://raw.githubusercontent.com/tuancookiez-hub/hermes-enhance-prompt/347dce955d3855031253708c0d2a80510d466dbf/assets/hero-banner.png
+image: https://raw.githubusercontent.com/tuancookiez-hub/hermes-enhance-prompt/37293f7d7ebf49096c81df65a8ae88e2aa03cb92/assets/hero-banner.png
 screenshots:
-  - https://raw.githubusercontent.com/tuancookiez-hub/hermes-enhance-prompt/347dce955d3855031253708c0d2a80510d466dbf/assets/overview.png
+  - https://raw.githubusercontent.com/tuancookiez-hub/hermes-enhance-prompt/37293f7d7ebf49096c81df65a8ae88e2aa03cb92/assets/overview.png
 platforms:
   - linux
   - macos
