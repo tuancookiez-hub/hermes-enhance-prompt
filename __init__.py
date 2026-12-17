@@ -23,7 +23,7 @@ from typing import Any, Dict
 
 from .prompts import DEFAULT_VOICE, MAX_CHARS, build_messages, strip_wrappers
 
-__version__ = "0.11.0"
+__version__ = "0.11.1"
 logger = logging.getLogger(__name__)
 
 TOOL_NAME = "enhance_prompt"

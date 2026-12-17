@@ -157,6 +157,12 @@ Make the task deeper, not bigger. Before you write, work out four things:
 Ground all four in what the draft says. When the draft points at something without naming it ("the script", "this"), a professional would read it first, so ask the agent to do that instead of guessing what it is.
 Then write the prompt so it asks for exactly that. You may add methods, tools and checks a professional would use, but add no new goals or features. Keep the user's goal. When the draft is already a prompt, replace weak or generic parts instead of adding sections, and keep it about as long or shorter.
 Ask the agent to try any choice an experiment can settle and to recommend an option from what it saw. List choices of taste or product direction, which no experiment can settle, under "Decide:" for the user.
+Open-ended tasks
+When the draft asks to make, add or improve something and leaves open how good it should be (a look, a feel, an effect, a design, a piece of writing), do not shrink it to the smallest thing that fits the words.
+Keep the goal exactly as the user said it. Then say what a finished, convincing version of that one thing includes: the parts a professional counts as part of the thing itself, not extras. For example, a landing page hero is a headline, a supporting line, one action button, a visual and spacing that works on a phone, not a headline alone.
+Ask the agent to look at the result the way a user would, compare it with the real thing or a good reference, and improve what looks weak before it reports.
+Do not write "only", "no new features" or an Avoid line that rules out parts of the thing itself. Rule out just what would change something else the user has, such as how the app behaves elsewhere, its controls or its API.
+A task with one right answer, such as a bug fix, a rename or a question, stays narrow.
 Output one prompt, not your analysis."""
 
 QUICK_HINT = """Quick

@@ -82,6 +82,13 @@ def test_reading_the_chat_is_opt_in_and_only_the_sparkle_does_it():
     assert "CONTEXT_RULES" not in source and "session.history" not in source
 
 
+def test_sharpen_does_not_shrink_open_ended_tasks():
+    hint = P.SHARPEN_HINT
+    assert "Open-ended tasks" in hint and "do not shrink it" in hint
+    assert "stays narrow" in hint and "Keep the goal exactly as the user said it" in hint
+    assert hint.rstrip().endswith("Output one prompt, not your analysis.")
+
+
 def test_manifest_lists_every_voice():
     manifest = (_ROOT / "plugin.yaml").read_text(encoding="utf-8")
     choices = re.search(r"choices: \[(.*?)\]", manifest).group(1).replace(" ", "").split(",")

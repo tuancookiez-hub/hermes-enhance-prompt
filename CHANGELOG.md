@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.1] — 2026-12-18
+
+### Changed
+- **Sharpen no longer shrinks open-ended tasks.** For a draft that asks to make, add or improve something and leaves the quality open (a look, an effect, a design, a piece of writing), the rewrite keeps the goal as written and says what a finished version of that one thing includes. It asks the agent to look at the result as a user would and improve what looks weak. It no longer rules out parts of the thing itself; it only rules out changes to something else, such as gameplay or an API. Bug fixes, renames and questions stay narrow.
+
+### Why
+In a test on "add rain to the game", the 0.11.0 rewrite said to add streaks and "do not add" splashes or a darker sky, and in one of two trials the plain short draft produced the better rain.
+
+### Not yet measured
+This was checked on the rewritten prompt only (three drafts, one run each): the rain rewrite now asks for splashes and scene darkening, and the bug-fix rewrite stayed a bug fix. Whether agents produce better results from it has not been tested. Open-ended rewrites are about 50% longer.
+
 ## [0.11.0] — 2026-12-17
 
 ### Added
