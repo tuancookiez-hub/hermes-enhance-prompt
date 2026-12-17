@@ -235,15 +235,23 @@ function formatChat(messages) {
     .join("\n\n");
 }
 
-/** Recent turns of the focused chat, or "" when there is no chat or the read fails. */
-async function recentChat() {
+/** Recent turns of the focused chat, or "" when there is no chat or the read fails. `note.why` says why it is empty. */
+async function recentChat(note = {}) {
   const chat = sid();
-  if (!chat) return "";
+  if (!chat) {
+    note.why = "no chat is open yet";
+    return "";
+  }
+  const profile = focusedProfile();
   try {
-    const res = await rpc("session.history", { session_id: chat });
-    return formatChat(res.messages);
-  } catch {
-    return ""; // rewrite from the draft alone rather than fail
+    const res = await rpc("session.history", { session_id: chat, ...(profile ? { profile } : {}) });
+    const text = formatChat(res.messages);
+    if (!text) note.why = "this chat has no earlier messages";
+    return text;
+  } catch (error) {
+    // Rewrite from the draft alone rather than fail, and say why in the toast.
+    note.why = "could not read this chat (" + String((error && error.message) || error).slice(0, 80) + ")";
+    return "";
   }
 }
 
@@ -342,8 +350,11 @@ async function enhanceOnce(input, signal, meta = {}) {
   const saved = await readVoice();
   const style = voiceText(saved);
   // The sharpen and quick modes can read the recent chat. The other voices rewrite the draft alone.
-  const conversation = !style && saved.chat ? await recentChat() : "";
+  const note = {};
+  const conversation = !style && saved.chat ? await recentChat(note) : "";
   meta.conversation = conversation;
+  // Set only when the setting is on and nothing was read, so the toast can say why.
+  meta.chatNote = saved.chat && !conversation ? (style ? "it works with the sharpen and quick voices" : note.why || "") : "";
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   const request = PROMPTS.user.replace("{input}", () => input);
   const text = style
@@ -454,6 +465,7 @@ function EnhanceButton() {
         message:
           (again ? "Enhanced again" : "Enhanced") +
           " (" + enhanced.length.toLocaleString() + " chars, " + label + (meta.conversation ? ", read the recent chat" : "") + ")." +
+          (meta.chatNote ? " Recent chat not read: " + meta.chatNote + "." : "") +
           (nearCap(enhanced) ? CUT_NOTE : ""),
       });
 

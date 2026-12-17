@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.2] — 2026-12-18
+
+### Fixed
+- **Read recent chat no longer fails silently.** With the setting on, when a click could not use the chat, the toast now says why: no chat is open yet, the chat has no earlier messages, the chat could not be read (with the error), or the chosen voice is not `sharpen` or `quick`. Before, the rewrite fell back to the draft alone with no sign.
+- The chat is read with the focused chat's profile, the same way the rewrite call is made.
+
 ## [0.11.1] — 2026-12-18
 
 ### Changed

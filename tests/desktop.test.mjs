@@ -221,3 +221,40 @@ test("the score is told what the rewriter saw", async () => {
   await mod.internals.geValScore("an asian girl voice", "Change my Hermes voice.");
   assert.match(calls()[1].params.input, /^ORIGINAL DRAFT:/);
 });
+
+test("when the setting is on and nothing was read, the reason is kept for the toast", async () => {
+  const cases = [
+    [() => { app.history = []; }, "this chat has no earlier messages"],
+    [() => { app.historyFail = true; }, "could not read this chat (no such session)"],
+    [() => { app.sessionId = ""; }, "no chat is open yet"],
+    [() => { app.settings = { voice: "verify", read_chat: true }; }, "it works with the sharpen and quick voices"],
+  ];
+  for (const [setup, why] of cases) {
+    clearVoices();
+    Object.assign(app, { sessionId: "s1", requests: [], history: CHAT, historyFail: false, settings: { voice: "sharpen", read_chat: true } });
+    setup();
+    const meta = {};
+    await enhanceOnce("fix the login page", undefined, meta);
+    assert.equal(meta.conversation, "");
+    if (why instanceof RegExp) assert.match(meta.chatNote, why);
+    else assert.equal(meta.chatNote, why);
+  }
+  clearVoices();
+  Object.assign(app, { sessionId: "s1", requests: [], history: CHAT, historyFail: false, settings: { voice: "sharpen", read_chat: true } });
+  const read = {};
+  await enhanceOnce("fix the login page", undefined, read);
+  assert.ok(read.conversation && read.chatNote === "");
+  clearVoices();
+  app.settings = { voice: "sharpen" };
+  const off = {};
+  await enhanceOnce("fix the login page", undefined, off);
+  assert.equal(off.chatNote, "");
+});
+
+test("the chat is read with the focused profile when there is one", async () => {
+  app.history = CHAT;
+  app.profile = "work";
+  app.settings = { voice: "sharpen", read_chat: true };
+  await enhanceOnce("fix the login page");
+  assert.deepEqual(history().map((request) => request.params), [{ session_id: "s1", profile: "work" }]);
+});
