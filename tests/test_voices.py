@@ -72,6 +72,16 @@ def test_prompts_follow_their_own_plain_writing_rule():
             assert "\u2014" not in part and "**" not in part, name
 
 
+def test_reading_the_chat_is_opt_in_and_only_the_sparkle_does_it():
+    manifest = (_ROOT / "plugin.yaml").read_text(encoding="utf-8")
+    block = manifest.split("  read_chat:")[1].split("  custom_voice:")[0]
+    assert "type: bool" in block and "default: false" in block
+    assert "Conversation" not in P.build_messages("fix the login", "sharpen")[0]["content"]
+    assert "{conversation}" in P.CONTEXT_USER and "{conversation}" in P.SCORER_CONTEXT
+    source = (_ROOT / "__init__.py").read_text(encoding="utf-8")
+    assert "CONTEXT_RULES" not in source and "session.history" not in source
+
+
 def test_manifest_lists_every_voice():
     manifest = (_ROOT / "plugin.yaml").read_text(encoding="utf-8")
     choices = re.search(r"choices: \[(.*?)\]", manifest).group(1).replace(" ", "").split(",")

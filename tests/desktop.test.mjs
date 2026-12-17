@@ -13,7 +13,7 @@ const reads = () => app.requests.filter((request) => request.method === "plugins
 
 beforeEach(() => {
   clearVoices();
-  Object.assign(app, { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten." });
+  Object.assign(app, { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten.", history: [], historyFail: false });
 });
 
 test("with no voice saved, one click sharpens the draft", async () => {
@@ -143,4 +143,81 @@ test("the score grades the rewrite against the original draft on five criteria",
   assert.match(input, /REWRITE TO GRADE:\n"""\nFix the login\./);
   assert.equal(score.total, 80);
   assert.deepEqual(Object.keys(score.parts), ["clarity", "specificity", "actionability", "verifiability", "faithfulness"]);
+});
+
+const CHAT = [
+  { role: "user", text: "old one" },
+  { role: "assistant", text: "old reply" },
+  { role: "user", text: "switch my voice to George\n\n--- Attached Context ---\nsecret file text" },
+  { role: "tool", name: "terminal", context: "ran a command" },
+  { role: "assistant", text: "Working on it." },
+  { role: "assistant", text: "Done. The voice is now George." },
+  { role: "user", text: "[note for the model]", display_kind: "internal_notification" },
+  { role: "user", text: "too annoying\n\n[System: skills changed]" },
+  { role: "assistant", text: "I changed it to Charlotte. Want a different one?" },
+  { role: "user", text: "is it faster now?" },
+];
+const history = () => app.requests.filter((request) => request.method === "session.history");
+
+test("the chat is not read unless the setting is on", async () => {
+  app.history = CHAT;
+  await enhanceOnce("an asian girl voice");
+  app.settings = { voice: "sharpen" };
+  clearVoices();
+  await enhanceOnce("an asian girl voice");
+  assert.equal(history().length, 0);
+  assert.ok(calls().every((call) => !/CONVERSATION SO FAR/.test(call.params.input) && !/Conversation\nBefore the draft/.test(call.params.instructions)));
+});
+
+test("with the setting on, the last three turns go with the draft, without attachments, notes or tool output", async () => {
+  app.history = CHAT;
+  app.settings = { voice: "sharpen", read_chat: true };
+  const meta = {};
+  await enhanceOnce("an asian girl voice", undefined, meta);
+  assert.deepEqual(history().map((request) => request.params), [{ session_id: "s1" }]);
+  const { instructions, input } = calls()[0].params;
+  assert.match(instructions, /deeper, not bigger[\s\S]*Conversation\nBefore the draft you get the recent conversation/);
+  assert.equal(input, "CONVERSATION SO FAR (oldest first):\n" + meta.conversation + "\n\nRewrite this request as an agent prompt:\n\nan asian girl voice\n\n---");
+  assert.equal(meta.conversation, [
+    "[user] switch my voice to George",
+    "[agent] Done. The voice is now George.",
+    "[user] too annoying",
+    "[agent] I changed it to Charlotte. Want a different one?",
+    "[user] is it faster now?",
+  ].join("\n\n"));
+});
+
+test("a long reply is shortened, and the newest reply keeps the most", () => {
+  const { formatChat } = mod.internals;
+  const long = "a".repeat(400) + "MIDDLE".repeat(600) + "z".repeat(1600);
+  const text = formatChat([{ role: "user", text: "one" }, { role: "assistant", text: long }, { role: "user", text: "two" }, { role: "assistant", text: long }]);
+  const [, first, , last] = text.split("\n\n");
+  assert.ok(first.length < 800 && last.length < 2100 && last.length > first.length);
+  assert.ok(last.endsWith("z".repeat(1600)) && last.includes(" [...] "));
+  assert.equal(formatChat(undefined), "");
+});
+
+test("other voices, an unreadable chat or no chat rewrite the draft alone", async () => {
+  app.history = CHAT;
+  app.settings = { voice: "verify", read_chat: true };
+  await enhanceOnce("fix the login page");
+  assert.equal(history().length, 0);
+  assert.equal(calls()[0].params.input, "REQUEST:\nfix the login page");
+  for (const setup of [() => { app.historyFail = true; }, () => { app.sessionId = ""; }]) {
+    clearVoices();
+    app.requests = [];
+    app.settings = { voice: "sharpen", read_chat: true };
+    setup();
+    assert.equal(await enhanceOnce("fix the login page"), "Rewritten.");
+    assert.doesNotMatch(calls()[0].params.input, /CONVERSATION SO FAR/);
+    assert.doesNotMatch(calls()[0].params.instructions, /Before the draft you get/);
+  }
+});
+
+test("the score is told what the rewriter saw", async () => {
+  app.reply = '{"clarity":5,"specificity":5,"actionability":5,"verifiability":5,"faithfulness":5,"reason":"ok"}';
+  await mod.internals.geValScore("an asian girl voice", "Change my Hermes voice.", "[user] too annoying");
+  assert.match(calls()[0].params.input, /^The rewriter also saw the conversation below[\s\S]*\[user\] too annoying[\s\S]*ORIGINAL DRAFT:/);
+  await mod.internals.geValScore("an asian girl voice", "Change my Hermes voice.");
+  assert.match(calls()[1].params.input, /^ORIGINAL DRAFT:/);
 });

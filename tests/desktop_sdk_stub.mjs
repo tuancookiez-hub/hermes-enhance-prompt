@@ -1,5 +1,5 @@
 // Stand-ins for @hermes/plugin-sdk and react. Tests set the fake app state on `app`.
-export const app = { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten." };
+export const app = { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten.", history: [], historyFail: false };
 
 const row = () => ({
   key: "enhance-prompt",
@@ -7,6 +7,7 @@ const row = () => ({
   settings_schema: [
     { key: "voice", value: app.settings?.voice ?? "brief" },
     { key: "custom_voice", value: app.settings?.custom_voice ?? "" },
+    { key: "read_chat", value: app.settings?.read_chat ?? false },
   ],
 });
 
@@ -24,6 +25,10 @@ export const host = {
     if (method === "plugins.manage") {
       if (app.settingsFail) throw new Error("unavailable");
       return { plugins: [{ key: "other" }, ...(app.settings ? [row()] : [])] };
+    }
+    if (method === "session.history") {
+      if (app.historyFail) throw new Error("no such session");
+      return { count: app.history.length, messages: app.history };
     }
     return { text: app.reply };
   },

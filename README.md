@@ -18,6 +18,16 @@ The sparkle rewrites the draft once, deeper, not bigger. The rewrite asks for wh
 
 Click again to rewrite the current draft once more. The discard icon restores what you typed. For a light cleanup instead, pick the `quick` voice.
 
+## Read recent chat (optional, off by default)
+
+A draft typed in the middle of a chat often says "this" or "it". With only the draft, the rewrite has to guess what you mean. Turn on **Read recent chat** under Settings > Plugins > enhance-prompt and the sparkle sends the last three turns of the chat you are in with the draft: what you typed and the agent's replies, shortened. Tool output, attached files and hidden notes are left out. The rewrite then names what you are pointing at and carries over what you already decided.
+
+- The text goes to the same model call as the draft, on the model your chat already uses. It goes nowhere else and is not stored.
+- It applies to the `sharpen` and `quick` voices. The other voices, `/enhance` and the `enhance_prompt` tool never read the chat.
+- Each click costs roughly 500 to 1,300 more input tokens.
+
+On 29 real prompts that an agent had misread, the rewrite fixed or flagged the misread point in 15 with the recent chat and in 7 without it.
+
 The score grades the rewrite against your original draft on clarity, specificity, actionability, verifiability and faithfulness. Padding and invented scope lower it.
 
 ## Demo
@@ -103,7 +113,7 @@ In a new chat, and for `/enhance` and the `enhance_prompt` tool, it runs on the 
 
 ## Disclosure
 
-Each sparkle click runs **one stateless `llm.oneshot` call** on your gateway, using the current chat's model. It is not an agent turn: no tools run and nothing lands in a session you cannot see, so a draft that reads like a task cannot make it execute anything. The optional score is a second short call. Cancel stops the wait; the in-flight call may still finish. The plugin sends nothing to a third party, does not send the composer message, stores no credentials, has no telemetry and no self-update. Drafts under 8 characters are ignored.
+Each sparkle click runs **one stateless `llm.oneshot` call** on your gateway, using the current chat's model. With **Read recent chat** on (off by default), the click first reads the focused chat with `session.history` and includes its last three turns in that call. It is not an agent turn: no tools run and nothing lands in a session you cannot see, so a draft that reads like a task cannot make it execute anything. The optional score is a second short call. Cancel stops the wait; the in-flight call may still finish. The plugin sends nothing to a third party, does not send the composer message, stores no credentials, has no telemetry and no self-update. Drafts under 8 characters are ignored.
 
 Your voice choice is saved in `config.yaml` under `plugins.entries.enhance-prompt.settings`. With a voice other than `brief`, only your draft and that voice's instructions are sent. Reading the setting is a local call to your own gateway (`plugins.manage list`), cached until you save.
 

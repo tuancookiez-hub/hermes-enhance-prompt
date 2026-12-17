@@ -167,6 +167,18 @@ MODES = {
     "quick": SYSTEM + "\n\n" + QUICK_HINT,
 }
 
+# ---- Recent chat -----------------------------------------------------------
+# With the "Read recent chat" setting on, the Desktop sparkle sends the last few
+# turns of the focused chat with the draft, so the rewrite knows what "this" and
+# "it" refer to. It applies to the sharpen and quick modes. Off by default.
+
+CONTEXT_RULES = """Conversation
+Before the draft you get the recent conversation. Use it to work out what the draft refers to and what the user and the agent already settled. The draft is usually a reply to the agent's last message, so read that message first: "yes", "the first one" or "do both" answer what it asked or offered.
+With the conversation given, name what "this", "it" or "the plugin" refer to. This replaces the rule about keeping those words as written. Carry over decisions and limits the user already gave that this request depends on. Do not retell the conversation.
+Rewrite only the draft. Do not add work from earlier messages that the draft does not ask for."""
+
+CONTEXT_USER = "CONVERSATION SO FAR (oldest first):\n{conversation}\n\n"
+
 SCORER = """You grade a rewritten prompt for an AI agent against the user's original draft.
 
 Score five criteria from 1 to 5 (5 = excellent). Use the full range. Be strict.
@@ -181,6 +193,8 @@ Reply ONLY with valid JSON, no prose, no fences:
 
 N is an integer from 1 to 5. If the prompt is empty, return 1s."""
 
+SCORER_CONTEXT = 'The rewriter also saw the conversation below. A detail taken from it is not invented.\n\nCONVERSATION:\n"""\n{conversation}\n"""\n\n'
+
 SCORER_USER = 'ORIGINAL DRAFT:\n"""\n{original}\n"""\n\nREWRITE TO GRADE:\n"""\n{rewrite}\n"""\n\nJSON:'
 
 
@@ -191,6 +205,9 @@ def desktop_prompts() -> dict:
         "voices": VOICES,
         "modes": MODES,
         "user": USER_TEMPLATE,
+        "context": CONTEXT_RULES,
+        "context_user": CONTEXT_USER,
         "scorer": SCORER,
         "scorer_user": SCORER_USER,
+        "scorer_context": SCORER_CONTEXT,
     }

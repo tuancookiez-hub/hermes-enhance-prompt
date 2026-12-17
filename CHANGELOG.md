@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0] — 2026-12-17
+
+### Added
+- **Read recent chat** setting, off by default. When on, the sparkle reads the focused chat and sends its last three turns with the draft: what you typed and the agent's replies, shortened, with no tool output, attached files or hidden notes. The rewrite then names what "this" and "it" refer to and carries over what you already decided. The text goes only to the same model call as the draft. It applies to the `sharpen` and `quick` voices. `/enhance` and the `enhance_prompt` tool never read the chat.
+- The toast says when a rewrite read the recent chat, and the score is told what the rewriter saw, so details taken from the chat do not count as invented.
+
+### Measured
+Replay on real prompts. From 240 typed prompts in 42 Hermes chats, a model found 29 that the agent had misread, judging by the user's next message. Each was rewritten with and without the recent chat (Sonnet writing, Sonnet judging against what the user turned out to want).
+- With the recent chat, the rewrite asked for the right thing in 6 and flagged the misread point for the user in 9 more: 15 of 29. Without it: 5 fixed, 2 flagged, 3 not judged, out of 29.
+- On the 7 misreads whose answer was already in the conversation: 5 of 7 with the chat, 1 of 7 without.
+- It still makes clear prompts bigger. On 8 prompts the agent had understood, the rewrite with the chat asked for more work in 6 and different work in 2. Skip the sparkle on quick replies and questions.
+- Limits: graded by a model, not re-run in fresh sessions, and 8 is a small sample.
+
 ## [0.10.0] — 2026-12-17
 
 ### Changed
