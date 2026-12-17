@@ -4,7 +4,7 @@
 
 Sparkle beside Send on [Hermes Desktop](https://hermes-agent.nousresearch.com). Click it to rewrite the composer draft. It does **not** send the message.
 
-- Messy draft → sparkle → numbered agent brief
+- Messy draft → sparkle → a sharper prompt, in one click
 - Score on the button: `40→72` (before → after)
 - Click the discard icon to revert (replaces the draft, does not append)
 - Click while spinning to cancel the wait
@@ -12,11 +12,11 @@ Sparkle beside Send on [Hermes Desktop](https://hermes-agent.nousresearch.com). 
 
 Runs one stateless model call on your **current chat's model**. Same language as the original. Does not invent tech you did not name. Does not answer the question. It rewrites it.
 
-## Three clicks
+## One click
 
-1. **Clarify:** the draft becomes a goal line and a short numbered brief, in the voice you picked.
-2. **Detail:** each requirement becomes a step with its tool, input and output. Appended below the brief.
-3. **Sharpen:** the whole prompt is rewritten deeper, not bigger. It asks for what a top professional would do, the raw material they would start from, their methods, and an outside check that the result is right. Choices an experiment can settle go to the agent; taste and product choices are listed under `Decide:` for you. This click replaces the draft, and clicking again sharpens it again.
+The sparkle rewrites the draft once, deeper, not bigger. The rewrite asks for what a top professional would do, the raw material they would start from, their methods, and an outside check that the result is right. Choices an experiment can settle go to the agent; taste and product choices are listed under `Decide:` for you. Read it before you send: it states any guess as `Assumed: ...`, and you can fix a wrong guess in the composer.
+
+Click again to rewrite the current draft once more. The discard icon restores what you typed. For a light cleanup instead, pick the `quick` voice.
 
 The score grades the rewrite against your original draft on clarity, specificity, actionability, verifiability and faithfulness. Padding and invented scope lower it.
 
@@ -32,9 +32,7 @@ Higher-quality MP4: [assets/demo-enhance-prompt.mp4](assets/demo-enhance-prompt.
 
 ## What the rewrite looks like
 
-**Short / already-clear input** → tight 1–3 numbered steps.
-
-**Substantive input** → a goal line and a brief, only the parts that apply:
+A goal line, then numbered steps. A longer draft gets a brief with only the parts that apply:
 
 1. Context
 2. Scope (IN / OUT)
@@ -49,11 +47,12 @@ A draft that could mean two things gets one closing line: `Assumed: ... If you m
 
 ## Pick a voice
 
-Open Settings > Plugins > enhance-prompt and choose a **Voice**, or use the command palette entry **Enhance prompt: choose voice**. The voice shapes the first click and `/enhance`; later clicks still add a task list and then sharpen the prompt. A save applies to the next click with no restart, and each profile keeps its own choice.
+Open Settings > Plugins > enhance-prompt and choose a **Voice**, or use the command palette entry **Enhance prompt: choose voice**. The voice shapes the sparkle, `/enhance` and the `enhance_prompt` tool. A save applies to the next click with no restart, and each profile keeps its own choice.
 
-| Voice | What the first click gives you |
+| Voice | What a click gives you |
 |---|---|
-| `brief` (default) | The goal line and numbered brief described above |
+| `sharpen` (default) | The deeper prompt described above |
+| `quick` | A short goal line and three to five numbered requirements |
 | `structured` | Goal, Context, Steps, Constraints and Done when headings |
 | `concise` | One short, direct paragraph |
 | `detailed` | A full brief with requirements and edge cases |

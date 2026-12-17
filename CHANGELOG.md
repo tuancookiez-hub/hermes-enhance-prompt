@@ -1,6 +1,21 @@
 # Changelog
 
-## [0.9.0] — 2026-12-15
+## [0.10.0] — 2026-12-17
+
+### Changed
+- **One click.** The sparkle rewrites the draft once, with the sharpen instructions that used to be the third click. The Clarify and Detail stages and the Extend button are gone. Clicking again rewrites the current draft once more, and Revert restores what you typed.
+- **`sharpen` and `quick` voices.** `sharpen` is the new default. `quick` is the short goal line and numbered brief that used to be the first click. A saved `brief` voice now sharpens; pick `quick` to keep the old first-click result. `/enhance` and the `enhance_prompt` tool follow the same setting.
+- The rewrite no longer guesses where a named thing lives or what kind of thing it is. It asks the agent to find out first.
+
+### Measured
+End-to-end test of the default rewrite. A fresh Claude Sonnet agent did 8 small coding tasks from the short draft and from the enhanced prompt (written by Opus), 5 runs per side, 80 runs in all. Tests the agent never saw graded the result. The enhanced side's cost and time include the rewrite call.
+- The code was not more correct. The asked-for fix passed in 35 of 35 enhanced runs and 34 of 35 raw runs. These tasks are small enough that the agent solves them from a short draft.
+- The report was better backed. On a 0 to 2 scale for evidence shown (a command with its output, or before and after numbers), enhanced runs averaged 1.89 and raw runs 0.97. Enhanced runs added or changed a test in 33 of 40 runs, raw runs in 20 of 40. A blind judge (Opus, each pair in both orders) preferred the enhanced result in 31 of 40 pairs and the raw result in 7.
+- It costs more. Mean cost per task went from $0.028 to $0.052 (1.9 times; the rewrite call is $0.007 of that), output tokens rose 2.1 times and time 2.7 times. The rewrite call itself took 3 to 6 seconds.
+- Side effect on Windows: in 20 of 40 enhanced runs the agent edited files with a shell script instead of its edit tool, which rewrote those files' line endings. No raw run did.
+- Limits: small repos, one agent model, one machine, and a model as the judge.
+
+## [0.9.0] — 2026-12-17
 
 ### Changed
 - **The third click sharpens instead of planning.** Stage 3 used to turn the draft into a phased plan with milestones, which made every prompt longer. It now rewrites the prompt deeper, not bigger: what a top professional would do that you didn't ask for, the raw material they'd start from, their methods, and an outside check that the result is right. Choices an experiment can settle go to the agent; taste and product choices are listed under `Decide:`. Stage 3 replaces the draft instead of appending, and clicking again (or Extend) sharpens it again. Adapted from pstack's `sharpen` skill (cursor/plugins, MIT).

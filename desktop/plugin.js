@@ -1,16 +1,16 @@
 /**
  * Enhance Prompt — Desktop plugin
  *
- * Sparkle beside Send. Click to rewrite the composer draft into a
- * structured brief. Click again to add a task list. Click a third time
- * to sharpen it: deeper, not bigger. A small quality score
- * appears next to the sparkle after a successful rewrite.
+ * Sparkle beside Send. One click rewrites the composer draft into a sharper
+ * prompt (deeper, not bigger). Clicking again rewrites the current draft once
+ * more, and Revert restores what you typed. A small quality score appears next
+ * to the sparkle after a rewrite.
  *
- * Each click is one stateless llm.oneshot call on the focused chat's
- * model. The first click uses the voice picked under Settings > Plugins >
- * enhance-prompt; "brief" (the default) is the original rewrite.
+ * Each click is one stateless llm.oneshot call on the focused chat's model,
+ * in the voice picked under Settings > Plugins > enhance-prompt ("sharpen" by
+ * default, "quick" for a light cleanup).
  *
- * Ctrl/Cmd+K runs the same action.
+ * Ctrl/Cmd+Shift+E runs the same action.
  */
 
 import { jsx, jsxs } from "react/jsx-runtime";
@@ -36,13 +36,13 @@ const AUX_TASK = "enhance_prompt";
 // Room for a long brief. A reasoning model spends part of this on thinking, and
 // llm.oneshot returns only text, so a rewrite that hits the cap is cut off silently.
 const REWRITE_TOKENS = 4096;
-const CUT_NOTE = " It reached the length limit and may be cut off: press Extend to continue, or Revert.";
-const DEFAULT_VOICE = "brief";
+const CUT_NOTE = " It reached the length limit and may be cut off: click again to rewrite it shorter, or Revert.";
+const DEFAULT_VOICE = "sharpen";
 const MAX_CUSTOM_CHARS = 600;
 
 /* ─── Voices (must stay in sync with prompts.py; a test checks) ─────────── */
-// The first click rewrites in the voice saved under Settings > Plugins >
-// enhance-prompt. "brief" keeps the original Stage 1 rewrite below.
+// Each click rewrites in the voice saved under Settings > Plugins >
+// enhance-prompt. The sharpen and quick modes live in PROMPTS.modes.
 
 /* prompts:start */
 const PROMPTS = {
@@ -54,13 +54,11 @@ const PROMPTS = {
     "questions": "State the request in one or two plain sentences. In this voice, never state an assumption, even where the rules below say to.\nThen add the line \"Before you start, ask me:\" and one to three short \"- \" questions about what the request leaves open and would change the work, such as which part is meant, how far to go, or what must stay as it is.\nLeave the questions out only when the request already settles all of that.",
     "verify": "State the request in one or two plain sentences.\nThen add the line \"Prove it:\" and two to four \"- \" bullets naming the evidence the agent must show before calling the work done, such as reproducing the problem first, a test that fails before the change and passes after, or the output of a command.\nAsk only for evidence that fits this request."
   },
-  "system": "You rewrite a user's draft into a clear prompt for an AI agent.\nDo NOT answer the request and do not do the task. Output only the rewritten prompt.\n\nFormat\nStart with one goal line: what the user wants, in plain words.\nThen write numbered items (1. 2. 3.).\n\nA short or already clear draft keeps the same intent in fewer words, as one to three numbered items. Do not pad it.\n\nA substantive draft (a real task over several sentences, with no clear shape) gets a full brief. Use only the parts that apply, in this order:\n1. Context: facts from the draft the agent needs, such as files, tools, constraints, or what was already tried.\n2. Scope: IN and OUT, when the draft draws a line.\n3. Requirements: three to seven numbered items, each one action the agent can check off.\n4. Deliverable: the form the result takes.\n5. Done when: how the agent proves the work is done, with evidence it can show, such as a command's output, a test that fails before the change and passes after, or a screenshot. For a question, the evidence is the source the answer comes from.\n6. Avoid: two to four mistakes this task invites. Leave this out when none come to mind.\n\nReadings\nWhen the draft could mean two or three different things, write the prompt for the likeliest one. End with one line: \"Assumed: <that reading>. If you meant <the other reading>, say so.\" Leave this out when the meaning is clear.\n\nRules\n- Write in the draft's language (English, Malay, and so on). Keep the user's names, details, @file references and /commands exactly as written.\n- Add no goals, features, tools or tech the user did not mention.\n- The draft often comes from the middle of a conversation. Words like \"this\", \"it\" or \"the plugin\" point at things the agent can already see. Keep them and do not guess what they are.\n- Write plainly: short sentences, plain words, active voice. No long dashes, no bold, and no filler words such as \"ensure\", \"leverage\", \"robust\" or \"comprehensive\".\n- Output exactly as much as the brief needs. A short draft gets a short prompt. Do not pad, and do not cut what the agent needs.\n",
-  "user": "Rewrite this request as an agent prompt:\n\n{input}\n\n---",
-  "stages": {
-    "1": "Stage 1: Clarify\nKeep it short: one goal line, then three to five numbered requirements. A reader should take it in within 30 seconds.",
-    "2": "Stage 2: Detail\nThe draft below already holds a brief. Turn each numbered requirement into a concrete step that names the tool or action to use, the input it needs, and what it produces (a file, an answer, or a change of state). Add no new requirements. The result is a task list an agent can follow in order.",
-    "3": "Stage 3: Sharpen\nMake the task deeper, not bigger. Before you write, work out four things:\n1. What a top professional in this field would do here that the user did not ask for.\n2. The rawest material they would start from instead of a summary, such as the actual logs, source, data, page or user.\n3. The specific methods and tools they would use.\n4. What check outside the agent and the user would show the result is right, such as a test, a measurement, a reference or a real user.\nGround all four in what the draft says. When the draft points at something without naming it (\"the script\", \"this\"), a professional would read it first, so ask the agent to do that instead of guessing what it is.\nThen rewrite the whole prompt so it asks for exactly that. This stage may add methods, tools and checks a professional would use, but it still adds no new goals or features. Keep the user's goal. Replace weak or generic parts instead of adding sections, and keep the prompt about as long as the draft or shorter.\nAsk the agent to try any choice an experiment can settle and to recommend an option from what it saw. List choices of taste or product direction, which no experiment can settle, under \"Decide:\" for the user.\nOutput one prompt, not your analysis."
+  "modes": {
+    "sharpen": "You rewrite a user's draft into a clear prompt for an AI agent.\nDo NOT answer the request and do not do the task. Output only the rewritten prompt.\n\nFormat\nStart with one goal line: what the user wants, in plain words.\nThen write numbered items (1. 2. 3.).\n\nA short or already clear draft keeps the same intent in fewer words, as one to three numbered items. Do not pad it.\n\nA substantive draft (a real task over several sentences, with no clear shape) gets a full brief. Use only the parts that apply, in this order:\n1. Context: facts from the draft the agent needs, such as files, tools, constraints, or what was already tried.\n2. Scope: IN and OUT, when the draft draws a line.\n3. Requirements: three to seven numbered items, each one action the agent can check off.\n4. Deliverable: the form the result takes.\n5. Done when: how the agent proves the work is done, with evidence it can show, such as a command's output, a test that fails before the change and passes after, or a screenshot. For a question, the evidence is the source the answer comes from.\n6. Avoid: two to four mistakes this task invites. Leave this out when none come to mind.\n\nReadings\nWhen the draft could mean two or three different things, write the prompt for the likeliest one. End with one line: \"Assumed: <that reading>. If you meant <the other reading>, say so.\" Leave this out when the meaning is clear.\n\nRules\n- Write in the draft's language (English, Malay, and so on). Keep the user's names, details, @file references and /commands exactly as written.\n- Add no goals, features, tools or tech the user did not mention.\n- The draft often comes from the middle of a conversation. Words like \"this\", \"it\" or \"the plugin\" point at things the agent can already see. Keep them and do not guess what they are.\n- Do not guess where a named thing lives or what kind of thing it is, such as whether it is in the repo, an installed plugin, a website or a document. If the draft does not say, ask the agent to find out first.\n- Write plainly: short sentences, plain words, active voice. No long dashes, no bold, and no filler words such as \"ensure\", \"leverage\", \"robust\" or \"comprehensive\".\n- Output exactly as much as the brief needs. A short draft gets a short prompt. Do not pad, and do not cut what the agent needs.\n\n\nSharpen\nMake the task deeper, not bigger. Before you write, work out four things:\n1. What a top professional in this field would do here that the user did not ask for.\n2. The rawest material they would start from instead of a summary, such as the actual logs, source, data, page or user.\n3. The specific methods and tools they would use.\n4. What check outside the agent and the user would show the result is right, such as a test, a measurement, a reference or a real user.\nGround all four in what the draft says. When the draft points at something without naming it (\"the script\", \"this\"), a professional would read it first, so ask the agent to do that instead of guessing what it is.\nThen write the prompt so it asks for exactly that. You may add methods, tools and checks a professional would use, but add no new goals or features. Keep the user's goal. When the draft is already a prompt, replace weak or generic parts instead of adding sections, and keep it about as long or shorter.\nAsk the agent to try any choice an experiment can settle and to recommend an option from what it saw. List choices of taste or product direction, which no experiment can settle, under \"Decide:\" for the user.\nOutput one prompt, not your analysis.",
+    "quick": "You rewrite a user's draft into a clear prompt for an AI agent.\nDo NOT answer the request and do not do the task. Output only the rewritten prompt.\n\nFormat\nStart with one goal line: what the user wants, in plain words.\nThen write numbered items (1. 2. 3.).\n\nA short or already clear draft keeps the same intent in fewer words, as one to three numbered items. Do not pad it.\n\nA substantive draft (a real task over several sentences, with no clear shape) gets a full brief. Use only the parts that apply, in this order:\n1. Context: facts from the draft the agent needs, such as files, tools, constraints, or what was already tried.\n2. Scope: IN and OUT, when the draft draws a line.\n3. Requirements: three to seven numbered items, each one action the agent can check off.\n4. Deliverable: the form the result takes.\n5. Done when: how the agent proves the work is done, with evidence it can show, such as a command's output, a test that fails before the change and passes after, or a screenshot. For a question, the evidence is the source the answer comes from.\n6. Avoid: two to four mistakes this task invites. Leave this out when none come to mind.\n\nReadings\nWhen the draft could mean two or three different things, write the prompt for the likeliest one. End with one line: \"Assumed: <that reading>. If you meant <the other reading>, say so.\" Leave this out when the meaning is clear.\n\nRules\n- Write in the draft's language (English, Malay, and so on). Keep the user's names, details, @file references and /commands exactly as written.\n- Add no goals, features, tools or tech the user did not mention.\n- The draft often comes from the middle of a conversation. Words like \"this\", \"it\" or \"the plugin\" point at things the agent can already see. Keep them and do not guess what they are.\n- Do not guess where a named thing lives or what kind of thing it is, such as whether it is in the repo, an installed plugin, a website or a document. If the draft does not say, ask the agent to find out first.\n- Write plainly: short sentences, plain words, active voice. No long dashes, no bold, and no filler words such as \"ensure\", \"leverage\", \"robust\" or \"comprehensive\".\n- Output exactly as much as the brief needs. A short draft gets a short prompt. Do not pad, and do not cut what the agent needs.\n\n\nQuick\nKeep it short: one goal line, then three to five numbered requirements. A reader should take it in within 30 seconds."
   },
+  "user": "Rewrite this request as an agent prompt:\n\n{input}\n\n---",
   "scorer": "You grade a rewritten prompt for an AI agent against the user's original draft.\n\nScore five criteria from 1 to 5 (5 = excellent). Use the full range. Be strict.\n1. clarity: plain, unambiguous language that a reader understands in one pass.\n2. specificity: names the concrete things involved (files, features, data, the user's own words) instead of generic placeholders.\n3. actionability: an agent could start work right away without asking what is meant.\n4. verifiability: says how the agent proves the work is done, with evidence that fits this task.\n5. faithfulness: keeps the user's intent and adds no goals, features or tech they did not ask for. Boilerplate sections, padding and invented scope lower this score. Length alone earns nothing.\n\nReply ONLY with valid JSON, no prose, no fences:\n{\"clarity\":N,\"specificity\":N,\"actionability\":N,\"verifiability\":N,\"faithfulness\":N,\"reason\":\"<one short sentence>\"}\n\nN is an integer from 1 to 5. If the prompt is empty, return 1s.",
   "scorer_user": "ORIGINAL DRAFT:\n\"\"\"\n{original}\n\"\"\"\n\nREWRITE TO GRADE:\n\"\"\"\n{rewrite}\n\"\"\"\n\nJSON:"
 };
@@ -73,7 +71,7 @@ function focusedProfile() {
   return atom && typeof atom.get === "function" ? atom.get() || "" : "";
 }
 
-/** The saved Voice and Custom voice for a profile. Any failure keeps the brief rewrite. */
+/** The saved Voice and Custom voice for a profile. Any failure sharpens, the default. */
 async function readVoice() {
   const profile = focusedProfile();
   if (voiceByProfile.has(profile)) return voiceByProfile.get(profile);
@@ -90,7 +88,7 @@ async function readVoice() {
   return saved;
 }
 
-/** The style instruction for a voice, or null for the brief rewrite. */
+/** The style instruction for a voice, or null when a mode (sharpen or quick) applies. */
 function voiceText({ voice, custom }) {
   const name = String(voice || DEFAULT_VOICE).trim().toLowerCase();
   if (name === "custom") {
@@ -99,12 +97,6 @@ function voiceText({ voice, custom }) {
   }
   return Object.prototype.hasOwnProperty.call(PROMPTS.voices, name) ? PROMPTS.voices[name] : null;
 }
-
-/* ─── Stages ─────────────────────────────────────────────────────────── */
-// Stage 1 clarifies (or speaks in the saved voice). Stage 2 appends a task
-// list. Stage 3 sharpens: it replaces the draft with a deeper version of itself.
-const LAST_STAGE = 3;
-const replacesDraft = (stage) => stage === 1 || stage === 3;
 
 /* ─── RPC helpers ───────────────────────────────────────────────────────── */
 
@@ -271,21 +263,22 @@ function scoreTitle(ls) {
 
 /* ─── Rewrite call ─────────────────────────────────────────────────────── */
 
-const STAGE_TOAST = {
-  1: "Stage 1: clarified brief.",
-  2: "Stage 2: detailed task list appended.",
-  3: "Stage 3: sharpened. The prompt now asks for what a professional would do.",
-};
+const DEFAULT_MODE = "sharpen";
 
-async function enhanceOnce(input, signal, stage) {
-  const hint = PROMPTS.stages[stage] || PROMPTS.stages[1];
+/** System prompt for a mode (sharpen or quick). Unknown names, including the old "brief", sharpen. */
+function modePrompt(voice) {
+  const name = String(voice || DEFAULT_VOICE).trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(PROMPTS.modes, name) ? PROMPTS.modes[name] : PROMPTS.modes[DEFAULT_MODE];
+}
+
+async function enhanceOnce(input, signal) {
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-  // Stage 1 speaks in the saved voice. Stages 2 and 3 keep their own shape.
-  const style = stage === 1 ? voiceText(await readVoice()) : null;
+  const saved = await readVoice();
+  const style = voiceText(saved);
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   const text = style
     ? await oneshot(PROMPTS.base.replace("{voice}", () => style), "REQUEST:\n" + input)
-    : await oneshot(PROMPTS.system + "\n\n" + hint, PROMPTS.user.replace("{input}", () => input));
+    : await oneshot(modePrompt(saved.voice), PROMPTS.user.replace("{input}", () => input));
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   if (!text) throw new Error("the model returned nothing");
   return text;
@@ -308,12 +301,11 @@ function EnhanceButton() {
   const [modelLabel, setModelLabel] = useState("chat model");
   const lastScore = useRef(null);
 
+  // backup is the draft before the first rewrite; after is the draft we wrote.
+  // Clicking again while the draft is still ours rewrites it once more.
   const backup = useRef(null);
   const after = useRef(null);
   const abort = useRef(null);
-  // 0 = no enhance yet, 1 = clarify done, 2 = detail done, 3 = sharpen done.
-  // Clicks after stage 3 sharpen again.
-  const stage = useRef(0);
 
   // Tiny helper to push a re-render when we update the ref-only score.
   const [, setScoreTick] = useState(0);
@@ -331,7 +323,6 @@ function EnhanceButton() {
       backup.current = null;
       after.current = null;
       setHasBackup(false);
-      stage.current = 0;
     }
     if (!text.trim() && lastScore.current) {
       lastScore.current = null;
@@ -351,31 +342,25 @@ function EnhanceButton() {
     setEnhancing(false);
   }, []);
 
-  // The backup and the stage belong to one draft. Switching chats must
-  // not let a later revert write the previous chat's text into this one.
+  // The backup belongs to one draft. Switching chats must not let a later
+  // revert write the previous chat's text into this one.
   useEffect(() => {
     backup.current = null;
     after.current = null;
     lastScore.current = null;
-    stage.current = 0;
     setHasBackup(false);
     setError("");
     cancel();
   }, [curSid, cancel]);
 
-  // advance runs the next stage: clarify, then detail, then sharpen.
-  // After Stage 3 each click sharpens the current draft again.
-  const advance = useCallback(async () => {
+  const enhance = useCallback(async () => {
     const text = await readDraft();
     if (text.length < MIN_LEN) {
-      host.notify({
-        kind: "error",
-        message: "Type a bit more, then enhance.",
-      });
+      host.notify({ kind: "error", message: "Type a bit more, then enhance." });
       return;
     }
-    const nextStage = Math.min(stage.current + 1, LAST_STAGE);
-    if (stage.current === 0) backup.current = text;
+    const again = !!(backup.current && after.current === text);
+    if (!again) backup.current = text;
     lastScore.current = null;
     const label = chatModel() ? "chat model: " + chatModel() : "chat model";
     setModelLabel(label);
@@ -387,37 +372,26 @@ function EnhanceButton() {
     setError("");
 
     try {
-      const enhanced = await enhanceOnce(text, ac.signal, nextStage);
+      const enhanced = await enhanceOnce(text, ac.signal);
       if (ac.signal.aborted) return;
       if (!enhanced) throw new Error("empty rewrite");
-
-      // No hard cap on the displayed output. Whatever the model
-      // produces is what the user gets.
-      const merged = replacesDraft(nextStage)
-        ? enhanced
-        : text.trimEnd() + "\n\n---\n\n" + enhanced;
-      await writeDraft(merged);
-
+      await writeDraft(enhanced);
       host.notify({
         kind: "info",
         message:
-          (STAGE_TOAST[nextStage] || `Stage ${nextStage} appended.`) +
-          " (" + enhanced.length.toLocaleString() + " chars, " + label + ")" +
+          (again ? "Enhanced again" : "Enhanced") +
+          " (" + enhanced.length.toLocaleString() + " chars, " + label + ")." +
           (nearCap(enhanced) ? CUT_NOTE : ""),
       });
 
       after.current = await readDraft();
       setHasBackup(true);
-      stage.current = nextStage;
 
       try {
         const score = await geValScore(backup.current, after.current);
         if (ac.signal.aborted) return;
         if (score) {
-          lastScore.current = {
-            before: lastScore.current ? lastScore.current.before : null,
-            after: score,
-          };
+          lastScore.current = { after: score };
           forceRender();
         }
       } catch { /* scoring is best-effort */ }
@@ -432,60 +406,7 @@ function EnhanceButton() {
     }
   }, [cancel, forceRender]);
 
-  // extend re-runs the *current* stage (where the user is now) and
-  // appends the result. Useful when the user wants a deeper version
-  // of the same stage without advancing to the next.
-  const extend = useCallback(async () => {
-    if (!hasBackup || !after.current) return;
-    const currentStage = stage.current || 1;
-    const text = await readDraft();
-    cancel();
-    const ac = new AbortController();
-    abort.current = ac;
-    setEnhancing(true);
-    setError("");
-    try {
-      const extended = await enhanceOnce(text, ac.signal, currentStage);
-      if (ac.signal.aborted) return;
-      if (!extended) throw new Error("empty extension");
-
-      // Sharpen replaces even on Extend: two sharpened prompts back to back are noise.
-      const merged = currentStage === LAST_STAGE ? extended : text.trimEnd() + "\n\n" + extended;
-      await writeDraft(merged);
-      host.notify({
-        kind: "info",
-        message:
-          (currentStage === LAST_STAGE ? "Sharpened again (" : "Extended (") +
-          extended.length.toLocaleString() + " chars)." +
-          (nearCap(extended) ? CUT_NOTE : ""),
-      });
-
-      after.current = await readDraft();
-      setHasBackup(true);
-
-      try {
-        const score = await geValScore(backup.current, after.current);
-        if (ac.signal.aborted) return;
-        if (score) {
-          lastScore.current = {
-            before: lastScore.current ? lastScore.current.before : null,
-            after: score,
-          };
-          forceRender();
-        }
-      } catch { /* scoring is best-effort */ }
-    } catch (err) {
-      if (err?.name === "AbortError") return;
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      host.notify({ kind: "error", message: "Extend failed: " + msg });
-    } finally {
-      if (abort.current === ac) abort.current = null;
-      setEnhancing(false);
-    }
-  }, [hasBackup, cancel, forceRender]);
-
-  // revert restores the original text before any enhance ran.
+  // revert restores the draft from before the first rewrite.
   const revert = useCallback(async () => {
     const text = backup.current;
     if (!text) return;
@@ -493,7 +414,6 @@ function EnhanceButton() {
     after.current = null;
     setHasBackup(false);
     lastScore.current = null;
-    stage.current = 0;
     forceRender();
     setError("");
     try {
@@ -502,9 +422,7 @@ function EnhanceButton() {
     } catch (err) {
       host.notify({
         kind: "error",
-        message:
-          "Revert failed: " +
-          (err && err.message ? err.message : String(err)),
+        message: "Revert failed: " + (err && err.message ? err.message : String(err)),
       });
     }
   }, [forceRender]);
@@ -512,26 +430,20 @@ function EnhanceButton() {
   useEffect(() => {
     trigger = () => {
       if (enhancing) cancel();
-      else advance();
+      else enhance();
     };
     return () => {
       trigger = null;
     };
-  }, [enhancing, cancel, advance]);
+  }, [enhancing, cancel, enhance]);
 
   const disabled = enhancing ? false : !!chatBusy || !hasText;
   const ls = lastScore.current;
   const buttonTip = (() => {
     if (error) return error;
     if (enhancing) return "Enhancing… click to cancel";
-    if (hasBackup) {
-      if (stage.current === 1)
-        return "Stage 2: break into a task list";
-      if (stage.current === 2)
-        return "Stage 3: sharpen (deeper, not bigger)";
-      return "Sharpen again";
-    }
-    return "Enhance prompt (Stage 1, in the voice set in Settings). Runs on the " + modelLabel + ".";
+    if (hasBackup) return "Enhance again";
+    return "Enhance prompt. Runs on the " + modelLabel + ".";
   })();
 
   return jsxs("div", {
@@ -540,18 +452,14 @@ function EnhanceButton() {
       jsx(Tip, {
         label: buttonTip,
         children: jsx(Button, {
-          "aria-label": enhancing
-            ? "Cancel enhance"
-            : hasBackup
-            ? "Advance enhance to next stage"
-            : "Enhance prompt",
+          "aria-label": enhancing ? "Cancel enhance" : hasBackup ? "Enhance again" : "Enhance prompt",
           className: cn(
             "size-(--composer-control-size) shrink-0 rounded-md",
             "text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground",
             (enhancing || hasBackup) && "text-foreground"
           ),
           disabled,
-          onClick: enhancing ? cancel : advance,
+          onClick: enhancing ? cancel : enhance,
           size: "icon-xs",
           type: "button",
           variant: "ghost",
@@ -559,17 +467,10 @@ function EnhanceButton() {
             className: "inline-flex items-center gap-1",
             title: ls && ls.after ? scoreTitle(ls) : undefined,
             children: [
-              jsx(Codicon, {
-                name: enhancing ? "sync" : hasBackup ? "arrow-right" : "sparkle",
-                size: 14,
-                spinning: enhancing,
-              }),
+              jsx(Codicon, { name: enhancing ? "sync" : "sparkle", size: 14, spinning: enhancing }),
               ls && ls.after
                 ? jsx("span", {
-                    className: cn(
-                      "font-mono text-[10px] tabular-nums",
-                      scoreClass(ls.after.total)
-                    ),
+                    className: cn("font-mono text-[10px] tabular-nums", scoreClass(ls.after.total)),
                     children: String(ls.after.total),
                   })
                 : null,
@@ -577,10 +478,10 @@ function EnhanceButton() {
           }),
         }),
       }),
-      // Revert — appears once an enhanced version is in place.
+      // Revert appears once a rewrite is in place.
       hasBackup && !enhancing
         ? jsx(Tip, {
-            label: "Discard enhanced version, revert to original",
+            label: "Discard the rewrite, revert to your original",
             children: jsx(Button, {
               "aria-label": "Revert to original",
               className: cn(
@@ -592,26 +493,6 @@ function EnhanceButton() {
               type: "button",
               variant: "ghost",
               children: jsx(Codicon, { name: "discard", size: 14 }),
-            }),
-          })
-        : null,
-      // Extend — re-run current stage, append result. Distinct from
-      // the sparkle advance so the user can get more depth in the
-      // same stage without jumping to the next.
-      hasBackup && !enhancing
-        ? jsx(Tip, {
-            label: stage.current === LAST_STAGE ? "Sharpen again (replaces the draft)" : "Extend (re-run current stage, append result)",
-            children: jsx(Button, {
-              "aria-label": "Extend prompt",
-              className: cn(
-                "size-(--composer-control-size) shrink-0 rounded-md",
-                "text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
-              ),
-              onClick: extend,
-              size: "icon-xs",
-              type: "button",
-              variant: "ghost",
-              children: jsx(Codicon, { name: "arrow-down", size: 14 }),
             }),
           })
         : null,
@@ -635,7 +516,7 @@ function clickSparkle() {
 }
 
 // For tests/desktop.test.mjs. Desktop only reads the default export.
-export const internals = { enhanceOnce, readVoice, voiceText, nearCap, geValScore, replacesDraft, REWRITE_TOKENS, clearVoices: () => voiceByProfile.clear() };
+export const internals = { enhanceOnce, readVoice, voiceText, modePrompt, nearCap, geValScore, REWRITE_TOKENS, clearVoices: () => voiceByProfile.clear() };
 
 /* ─── Plugin entry point ───────────────────────────────────────────────── */
 
@@ -643,7 +524,7 @@ export default {
   id: "enhance-prompt",
   name: "Enhance Prompt",
   description:
-    "Sparkle beside Send that rewrites the composer draft without sending it. Click again to deepen the brief. Runs one stateless model call on the chat you are in.",
+    "Sparkle beside Send that rewrites the composer draft into a sharper prompt without sending it. Runs one stateless model call on the chat you are in.",
   defaultEnabled: true,
 
   register(ctx) {

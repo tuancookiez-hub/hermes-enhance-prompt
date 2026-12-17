@@ -23,10 +23,16 @@ sys.modules["enhance_prompt_voices"] = I
 _ISPEC.loader.exec_module(I)
 
 
-def test_brief_is_the_default_and_unchanged():
-    for voice in (None, "", "brief", "BRIEF", "friendly", "nonsense"):
+def test_sharpen_is_the_default_and_the_fallback():
+    for voice in (None, "", "sharpen", "SHARPEN", "brief", "friendly", "nonsense"):
         assert P.voice_text(voice) is None
-        assert P.build_messages("fix the login", voice)[0]["content"] == P.SYSTEM
+        assert P.build_messages("fix the login", voice)[0]["content"] == P.MODES["sharpen"]
+
+
+def test_quick_is_the_short_brief():
+    assert P.voice_text("quick") is None
+    assert P.build_messages("fix the login", "Quick")[0]["content"] == P.MODES["quick"]
+    assert P.MODES["quick"] != P.MODES["sharpen"]
 
 
 def test_each_voice_uses_its_own_instructions():
@@ -49,9 +55,11 @@ def test_desktop_uses_the_same_instructions():
     assert prompts == P.desktop_prompts(), "run: python tools/sync_prompts.py"
 
 
-def test_stages_and_scorer_have_what_the_desktop_expects():
-    assert sorted(P.STAGES) == ["1", "2", "3"]
-    assert "deeper, not bigger" in P.STAGES["3"] and "Decide:" in P.STAGES["3"]
+def test_modes_and_scorer_have_what_the_desktop_expects():
+    assert list(P.MODES) == ["sharpen", "quick"] and P.DEFAULT_VOICE == "sharpen"
+    assert all(text.startswith(P.SYSTEM) for text in P.MODES.values())
+    assert "deeper, not bigger" in P.MODES["sharpen"] and "Decide:" in P.MODES["sharpen"]
+    assert not set(P.MODES) & set(P.VOICES)
     for key in ("clarity", "specificity", "actionability", "verifiability", "faithfulness"):
         assert f'"{key}":N' in P.SCORER
     assert "structure" not in P.SCORER
@@ -67,7 +75,8 @@ def test_prompts_follow_their_own_plain_writing_rule():
 def test_manifest_lists_every_voice():
     manifest = (_ROOT / "plugin.yaml").read_text(encoding="utf-8")
     choices = re.search(r"choices: \[(.*?)\]", manifest).group(1).replace(" ", "").split(",")
-    assert choices == ["brief", *P.VOICES, "custom"]
+    assert choices == [*P.MODES, *P.VOICES, "custom"]
+    assert re.search(r"default: (\w+)", manifest).group(1) == P.DEFAULT_VOICE
 
 
 class _Reply:
@@ -91,9 +100,9 @@ def test_command_and_tool_read_the_saved_voice_each_time():
     ctx = _Ctx({"voice": "verify"})
     I._slash_enhance(ctx, "fix the login page")
     assert "Prove it:" in ctx.sent[-1][0]["content"]
-    ctx.settings["voice"] = "brief"
+    ctx.settings["voice"] = "quick"
     I._tool_handler(ctx, {"input": "fix the login page"})
-    assert ctx.sent[-1][0]["content"] == P.SYSTEM
+    assert ctx.sent[-1][0]["content"] == P.MODES["quick"]
 
 
 def test_register_adds_a_reasoning_off_task_and_rewrites_use_it():
@@ -123,14 +132,14 @@ def test_register_adds_a_reasoning_off_task_and_rewrites_use_it():
         I._task = None
 
 
-def test_a_failing_settings_read_keeps_the_brief_rewrite():
+def test_a_failing_settings_read_still_sharpens():
     class Broken(_Ctx):
         def get_config(self, key, default=None):
             raise RuntimeError("no settings")
 
     ctx = Broken({})
     I._slash_enhance(ctx, "fix the login page")
-    assert ctx.sent[-1][0]["content"] == P.SYSTEM
+    assert ctx.sent[-1][0]["content"] == P.MODES["sharpen"]
 
 
 if __name__ == "__main__":
