@@ -5,7 +5,7 @@
 Sparkle beside Send on [Hermes Desktop](https://hermes-agent.nousresearch.com). Click it to rewrite the composer draft. It does **not** send the message.
 
 - Messy draft → sparkle → a sharper prompt, in one click
-- Score on the button: `40→72` (before → after)
+- A score out of 100 appears on the button after a rewrite (a rough guide)
 - Click the discard icon to revert (replaces the draft, does not append)
 - Click while spinning to cancel the wait
 - Cmd/Ctrl+Shift+E → **Enhance prompt**
@@ -94,7 +94,7 @@ Prove it:
 - Show the API remains unchanged.
 ```
 
-Every voice keeps the language of your request, your names and details, and any `@file` references or `/commands`, and adds no features you didn't ask for. An empty custom voice falls back to `brief`.
+Every voice keeps the language of your request, your names and details, and any `@file` references or `/commands`, and adds no features you didn't ask for. An empty custom voice falls back to `sharpen`.
 
 ## Install
 
@@ -115,7 +115,7 @@ In a new chat, and for `/enhance` and the `enhance_prompt` tool, it runs on the 
 
 Each sparkle click runs **one stateless `llm.oneshot` call** on your gateway, using the current chat's model. With **Read recent chat** on (off by default), the click first reads the focused chat with `session.history` and includes its last three turns in that call. It is not an agent turn: no tools run and nothing lands in a session you cannot see, so a draft that reads like a task cannot make it execute anything. The optional score is a second short call. Cancel stops the wait; the in-flight call may still finish. The plugin sends nothing to a third party, does not send the composer message, stores no credentials, has no telemetry and no self-update. Drafts under 8 characters are ignored.
 
-Your voice choice is saved in `config.yaml` under `plugins.entries.enhance-prompt.settings`. With a voice other than `brief`, only your draft and that voice's instructions are sent. Reading the setting is a local call to your own gateway (`plugins.manage list`), cached until you save.
+Your voice choice is saved in `config.yaml` under `plugins.entries.enhance-prompt.settings`. With a voice other than `sharpen` or `quick`, only your draft and that voice's instructions are sent. Reading the setting is a local call to your own gateway (`plugins.manage list`), cached until you save.
 
 ## License
 
