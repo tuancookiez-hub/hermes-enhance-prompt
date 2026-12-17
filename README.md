@@ -34,9 +34,23 @@ The score grades the rewrite against your original draft on clarity, specificity
 
 ![Enhance Prompt demo](assets/demo-enhance-prompt.gif)
 
-Messy draft → sparkle → numbered ask. It does not send.
+A few words become a sharper prompt. Nothing is sent until you press Send.
 
-Higher-quality MP4: [assets/demo-enhance-prompt.mp4](assets/demo-enhance-prompt.mp4)
+Full film (2 min 20 s): [assets/demo-enhance-prompt.mp4](assets/demo-enhance-prompt.mp4). It shows three real tasks run twice, once from the short draft and once from the sharpened prompt, the reports side by side, what sharpen adds to the prompt, Read recent chat, Revert and what it costs.
+
+### What the tests showed
+
+Eight small coding tasks, five runs per side, same model, hidden checks:
+
+| | Short draft | Sharpened |
+|---|---|---|
+| The asked-for fix passed | 34 of 35 | 35 of 35 |
+| Runs that added or updated a test | 20 of 40 | 33 of 40 |
+| Proof shown in the report (0 to 2) | 0.97 | 1.89 |
+| Blind judge preferred the result (40 pairs) | 7 | 31 |
+| Mean cost per task, rewrite included | 2.8¢ | 5.2¢ |
+
+On the two vaguer tasks, the sharpened runs followed the rule in the README for the invoice total (5 of 5 against 4 of 5), and measured "why is search so slow" (5 of 5 against 3 of 5). On small tasks the fix was usually right either way; what sharpen buys is proof, tests and fewer surprises. Limits: small repos, one model, a model judge.
 
 ---
 
