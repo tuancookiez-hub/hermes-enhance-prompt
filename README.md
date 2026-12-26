@@ -134,3 +134,7 @@ Your voice choice is saved in `config.yaml` under `plugins.entries.enhance-promp
 ## License
 
 MIT — see `LICENSE`.
+
+## Support
+
+<a href="https://ko-fi.com/tuandev"><img src="https://raw.githubusercontent.com/tuancookiez-hub/.github/main/assets/kofi.png" width="640" alt="Buy me a coffee: scan the code or click to open ko-fi.com/tuandev"></a>
