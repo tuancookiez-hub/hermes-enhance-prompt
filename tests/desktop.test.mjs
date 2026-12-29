@@ -13,7 +13,7 @@ const reads = () => app.requests.filter((request) => request.method === "plugins
 
 beforeEach(() => {
   clearVoices();
-  Object.assign(app, { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten.", history: [], historyFail: false });
+  Object.assign(app, { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten.", history: [], historyFail: false, route: { pinned: true, why: "" }, oneshotFail: false });
 });
 
 test("with no voice saved, one click sharpens the draft", async () => {
@@ -216,7 +216,7 @@ test("other voices, an unreadable chat or no chat rewrite the draft alone", asyn
 
 test("the score is told what the rewriter saw", async () => {
   app.reply = '{"clarity":5,"specificity":5,"actionability":5,"verifiability":5,"faithfulness":5,"reason":"ok"}';
-  await mod.internals.geValScore("an asian girl voice", "Change my Hermes voice.", "[user] too annoying");
+  await mod.internals.geValScore("an asian girl voice", "Change my Hermes voice.", "[user] too annoying", "s1");
   assert.match(calls()[0].params.input, /^The rewriter also saw the conversation below[\s\S]*\[user\] too annoying[\s\S]*ORIGINAL DRAFT:/);
   await mod.internals.geValScore("an asian girl voice", "Change my Hermes voice.");
   assert.match(calls()[1].params.input, /^ORIGINAL DRAFT:/);
@@ -257,4 +257,57 @@ test("the chat is read with the focused profile when there is one", async () => 
   app.settings = { voice: "sharpen", read_chat: true };
   await enhanceOnce("fix the login page");
   assert.deepEqual(history().map((request) => request.params), [{ session_id: "s1", profile: "work" }]);
+});
+
+const carriesChat = () => calls().filter((call) => /CONVERSATION/.test(call.params.input));
+
+test("a failed call with chat history is never retried without the chat", async () => {
+  app.history = CHAT;
+  app.settings = { voice: "sharpen", read_chat: true };
+  app.oneshotFail = true;
+  await assert.rejects(enhanceOnce("fix the login page"), /model unavailable/);
+  assert.deepEqual(calls().map((call) => call.params.session_id), ["s1"]);
+  app.requests = [];
+  await assert.rejects(mod.internals.geValScore("draft one", "Rewrite.", "[user] too annoying", "s1"));
+  assert.deepEqual(calls().map((call) => call.params.session_id), ["s1"]);
+});
+
+test("history stays home when the call could reach another model or that cannot be confirmed", async () => {
+  const cases = [
+    [{ pinned: false, why: "fallback models are set up" }, /^fallback models are set up; Allow fallback models is off$/],
+    [{}, /unknown/],
+    [null, /could not confirm/],
+  ];
+  for (const [route, why] of cases) {
+    clearVoices();
+    Object.assign(app, { requests: [], history: CHAT, route, settings: { voice: "sharpen", read_chat: true } });
+    const meta = {};
+    assert.equal(await enhanceOnce("fix the login page", undefined, meta), "Rewritten.");
+    assert.match(meta.chatNote, why);
+    assert.equal(history().length, 0);
+    assert.equal(await mod.internals.geValScore("draft one", "Rewrite.", "[user] too annoying", "s1"), null);
+    assert.equal(carriesChat().length, 0);
+  }
+});
+
+test("allowing fallback models is a separate choice that lets history go", async () => {
+  Object.assign(app, { history: CHAT, route: { pinned: false, why: "fallback models are set up" } });
+  app.settings = { voice: "sharpen", read_chat: true, chat_fallback: true };
+  await enhanceOnce("fix the login page");
+  assert.equal(carriesChat().length, 1);
+  clearVoices();
+  app.requests = [];
+  app.settings = { voice: "sharpen", chat_fallback: true };
+  await enhanceOnce("fix the login page");
+  assert.equal(history().length + carriesChat().length, 0);
+});
+
+test("the score of a chat-aware rewrite stays with the chat it was read from", async () => {
+  app.history = CHAT;
+  app.settings = { voice: "sharpen", read_chat: true };
+  const meta = {};
+  await enhanceOnce("fix the login page", undefined, meta);
+  app.sessionId = "s2";
+  await mod.internals.geValScore("fix the login page", "Rewrite.", meta.conversation, meta.chat);
+  assert.deepEqual(carriesChat().map((call) => call.params.session_id), ["s1", "s1"]);
 });

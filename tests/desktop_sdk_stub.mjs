@@ -1,5 +1,5 @@
 // Stand-ins for @hermes/plugin-sdk and react. Tests set the fake app state on `app`.
-export const app = { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten.", history: [], historyFail: false };
+export const app = { profile: "", sessionId: "s1", requests: [], navigations: [], settings: null, settingsFail: false, reply: "Rewritten.", history: [], historyFail: false, route: { pinned: true, why: "" }, oneshotFail: false };
 
 const row = () => ({
   key: "enhance-prompt",
@@ -8,6 +8,7 @@ const row = () => ({
     { key: "voice", value: app.settings?.voice ?? "brief" },
     { key: "custom_voice", value: app.settings?.custom_voice ?? "" },
     { key: "read_chat", value: app.settings?.read_chat ?? false },
+    { key: "chat_fallback", value: app.settings?.chat_fallback ?? false },
   ],
 });
 
@@ -30,6 +31,11 @@ export const host = {
       if (app.historyFail) throw new Error("no such session");
       return { count: app.history.length, messages: app.history };
     }
+    if (method === "plugin.enhance-prompt.chat_route") {
+      if (!app.route) throw new Error("method not found");
+      return app.route;
+    }
+    if (app.oneshotFail) throw new Error("model unavailable");
     return { text: app.reply };
   },
   composer: { getDraft: async () => "", setDraft: async () => true },

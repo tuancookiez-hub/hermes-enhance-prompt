@@ -89,9 +89,39 @@ def test_tool_error_is_json():
     assert json.loads(err)["success"] is False
 
 
+def test_chat_route_is_pinned_only_when_no_other_model_can_get_the_call():
+    chat, plain = "local-1", {"model": {"provider": "nous", "default": "m"}}
+    blank = {"provider": "auto", "model": "", "base_url": ""}
+    assert _mod._other_route(plain, chat) == ""
+    assert _mod._other_route({**plain, "fallback_providers": [], "auxiliary": {"enhance_prompt": blank}}, chat) == ""
+    route = {"provider": "openrouter", "model": "x"}
+    for config in (
+        {**plain, "fallback_providers": [route]},
+        {**plain, "fallback_model": route},
+        {**plain, "auxiliary": {"enhance_prompt": {"provider": "openrouter"}}},
+        {**plain, "auxiliary": {"enhance_prompt": {"model": "x"}}},
+        {**plain, "auxiliary": {"enhance_prompt": {"fallback_chain": [route]}}},
+        {"model": {"provider": "auto"}},
+        {"model": "m"},
+        {},
+        None,
+    ):
+        assert _mod._other_route(config, chat), config
+    assert _mod._other_route(plain, None) and _mod._other_route(plain, "telegram-1")
+
+
+def test_chat_route_is_served_when_hermes_supports_it():
+    ctx, served = _Ctx(), {}
+    ctx.register_rpc = served.__setitem__
+    _mod.register(ctx)
+    assert list(served) == ["chat_route"]
+
+
 if __name__ == "__main__":
     test_tool_handler_takes_args_positionally()
     test_command_handler_takes_raw_args()
     test_command_short_input_is_usage()
     test_tool_error_is_json()
+    test_chat_route_is_pinned_only_when_no_other_model_can_get_the_call()
+    test_chat_route_is_served_when_hermes_supports_it()
     print("ok")

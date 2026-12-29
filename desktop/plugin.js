@@ -77,8 +77,9 @@ function focusedProfile() {
 /** The saved Voice and Custom voice for a profile. Any failure sharpens, the default. */
 async function readVoice() {
   const profile = focusedProfile();
+  const on = (value) => value === true || value === "true";
   if (voiceByProfile.has(profile)) return voiceByProfile.get(profile);
-  let saved = { voice: DEFAULT_VOICE, custom: "", chat: false };
+  let saved = { voice: DEFAULT_VOICE, custom: "", chat: false, fallback: false };
   try {
     const result = unwrap(await host.request("plugins.manage", { action: "list", ...(profile ? { profile } : {}) }));
     const row = (result.plugins || []).find((plugin) => plugin.key === PLUGIN_ID || plugin.name === PLUGIN_ID);
@@ -86,7 +87,8 @@ async function readVoice() {
     saved = {
       voice: String(value("voice") || DEFAULT_VOICE),
       custom: String(value("custom_voice") || ""),
-      chat: value("read_chat") === true || value("read_chat") === "true",
+      chat: on(value("read_chat")),
+      fallback: on(value("chat_fallback")),
     };
     if (row) voiceByProfile.set(profile, saved);
   } catch {
@@ -164,8 +166,9 @@ async function writeDraft(text) {
   if (ok === false) throw new Error("composer rejected the rewrite");
 }
 
+/** `opts.chat` marks a call that carries chat history: it runs for that chat or not at all. */
 async function oneshot(instructions, input, opts = {}) {
-  const chat = sid();
+  const chat = opts.chat || sid();
   const profile = focusedProfile();
   const call = (target) =>
     rpc("llm.oneshot", {
@@ -182,8 +185,9 @@ async function oneshot(instructions, input, opts = {}) {
   try {
     res = await call(chat ? { session_id: chat } : scope);
   } catch (error) {
-    // A chat the gateway no longer knows: retry once without it.
-    if (!chat) throw error;
+    // A chat the gateway no longer knows: retry once without it. Never with chat
+    // history, which would then go to a model the user did not pick for this chat.
+    if (!chat || opts.chat) throw error;
     res = await call(scope);
   }
   return stripQuotes(res && typeof res.text === "string" ? res.text : "");
@@ -193,6 +197,8 @@ async function oneshot(instructions, input, opts = {}) {
 // Only with the "Read recent chat" setting on. The last few turns of the focused
 // chat go to the same model call as the draft, so the rewrite knows what "this"
 // and "it" refer to. Tool output never goes: session.history leaves it out.
+// History is sent only while Hermes has no other route for the call, unless the
+// user turned on "Allow fallback models".
 
 const CHAT_TURNS = 3;
 const QUIET_KINDS = new Set(["hidden", "internal_notification", "process_complete", "async_delegation_complete", "skill_invocation"]);
@@ -235,14 +241,29 @@ function formatChat(messages) {
     .join("\n\n");
 }
 
-/** Recent turns of the focused chat, or "" when there is no chat or the read fails. `note.why` says why it is empty. */
-async function recentChat(note = {}) {
+/** Why history may not be sent for this chat, or "" when it may. Any doubt is a reason. */
+async function historyBlocked(chat, profile, allowFallback) {
+  if (allowFallback) return "";
+  try {
+    const route = await rpc("plugin." + PLUGIN_ID + ".chat_route", { session_id: chat, ...(profile ? { profile } : {}) });
+    if (route.pinned === true) return "";
+    return String(route.why || "the model it would go to is unknown") + "; Allow fallback models is off";
+  } catch {
+    return "could not confirm which model it would go to; Allow fallback models is off";
+  }
+}
+
+/** Recent turns of the focused chat, or "" when there is no chat, it may not be sent, or the read fails. `note.why` says why it is empty. */
+async function recentChat(note = {}, allowFallback = false) {
   const chat = sid();
   if (!chat) {
     note.why = "no chat is open yet";
     return "";
   }
   const profile = focusedProfile();
+  note.why = await historyBlocked(chat, profile, allowFallback);
+  if (note.why) return "";
+  note.chat = chat;
   try {
     const res = await rpc("session.history", { session_id: chat, ...(profile ? { profile } : {}) });
     const text = formatChat(res.messages);
@@ -281,11 +302,17 @@ function scorerInput(original, rewrite, conversation = "") {
     .replace("{rewrite}", () => String(rewrite || "").slice(0, 4000));
 }
 
-async function geValScore(original, text, conversation = "") {
+async function geValScore(original, text, conversation = "", chat = "") {
   if (!text || !text.trim()) {
     return { total: 0, parts: Object.fromEntries(CRITERIA.map((key) => [key, 0])), reason: "empty" };
   }
+  if (conversation) {
+    // The score carries the history too, so it passes the same check again.
+    const saved = await readVoice();
+    if (!chat || (await historyBlocked(chat, focusedProfile(), saved.fallback))) return null;
+  }
   const raw = await oneshot(PROMPTS.scorer, scorerInput(original, text, conversation), {
+    chat: conversation ? chat : "",
     temperature: 0,
     maxTokens: 300,
   });
@@ -351,8 +378,9 @@ async function enhanceOnce(input, signal, meta = {}) {
   const style = voiceText(saved);
   // The sharpen and quick modes can read the recent chat. The other voices rewrite the draft alone.
   const note = {};
-  const conversation = !style && saved.chat ? await recentChat(note) : "";
+  const conversation = !style && saved.chat ? await recentChat(note, saved.fallback) : "";
   meta.conversation = conversation;
+  meta.chat = conversation ? note.chat : "";
   // Set only when the setting is on and nothing was read, so the toast can say why.
   meta.chatNote = saved.chat && !conversation ? (style ? "it works with the sharpen and quick voices" : note.why || "") : "";
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
@@ -360,7 +388,7 @@ async function enhanceOnce(input, signal, meta = {}) {
   const text = style
     ? await oneshot(PROMPTS.base.replace("{voice}", () => style), "REQUEST:\n" + input)
     : conversation
-      ? await oneshot(modePrompt(saved.voice) + "\n\n" + PROMPTS.context, PROMPTS.context_user.replace("{conversation}", () => conversation) + request)
+      ? await oneshot(modePrompt(saved.voice) + "\n\n" + PROMPTS.context, PROMPTS.context_user.replace("{conversation}", () => conversation) + request, { chat: note.chat })
       : await oneshot(modePrompt(saved.voice), request);
   if (signal?.aborted) throw new DOMException("aborted", "AbortError");
   if (!text) throw new Error("the model returned nothing");
@@ -473,7 +501,7 @@ function EnhanceButton() {
       setHasBackup(true);
 
       try {
-        const score = await geValScore(backup.current, after.current, meta.conversation);
+        const score = await geValScore(backup.current, after.current, meta.conversation, meta.chat);
         if (ac.signal.aborted) return;
         if (score) {
           lastScore.current = { after: score };

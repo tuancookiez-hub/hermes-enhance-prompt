@@ -1,5 +1,5 @@
 name: enhance-prompt
-version: "0.11.2"
+version: "0.11.3"
 description: "Sparkle beside Send that rewrites the composer draft into a sharper prompt without sending it. One click is all it takes; a voice under Settings > Plugins > enhance-prompt changes the style. Also registers /enhance and the enhance_prompt tool."
 author: tuancookiez-hub
 homepage: https://github.com/tuancookiez-hub/hermes-enhance-prompt
@@ -22,7 +22,12 @@ config_schema:
     type: bool
     default: false
     label: Read recent chat
-    description: "Off by default. When on, the sparkle sends the last three turns of the chat you are in (what you typed and the agent's replies, shortened, with no tool output) to the same model call as the draft, so the rewrite knows what \"this\" and \"it\" refer to. Applies to the sharpen and quick voices. The text goes only to the model your chat already uses. /enhance and the enhance_prompt tool never read the chat."
+    description: "Off by default. When on, the sparkle sends the last three turns of the chat you are in (what you typed and the agent's replies, shortened, with no tool output) with the draft, so the rewrite knows what \"this\" and \"it\" refer to. The turns go out twice per click: in the rewrite call and in the short score call after it. Both use your chat's model. If Hermes could send them to any other model, the chat is not read, unless you turn on Allow fallback models. Applies to the sharpen and quick voices. /enhance and the enhance_prompt tool never read the chat."
+  chat_fallback:
+    type: bool
+    default: false
+    label: Allow fallback models
+    description: "Off by default, and only matters with Read recent chat on. When on, the last three turns may also go to your fallback models, or to a model set under auxiliary.enhance_prompt, when Hermes uses one instead of your chat's model. When off, the sparkle leaves the chat out if any such model is set up."
   custom_voice:
     type: str
     default: ""

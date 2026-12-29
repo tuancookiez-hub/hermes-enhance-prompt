@@ -23,7 +23,7 @@ from typing import Any, Dict
 
 from .prompts import DEFAULT_VOICE, MAX_CHARS, build_messages, strip_wrappers
 
-__version__ = "0.11.2"
+__version__ = "0.11.3"
 logger = logging.getLogger(__name__)
 
 TOOL_NAME = "enhance_prompt"
@@ -162,6 +162,42 @@ def _register_task(ctx) -> str | None:
         return None
 
 
+# Any of these under auxiliary.enhance_prompt can send the sparkle's call past the chat's model.
+_ROUTE_KEYS = ("provider", "model", "base_url", "extra_body", "fallback_chain")
+
+
+def _other_route(config: Any, session_id: str | None) -> str:
+    """Why a call made for this chat could reach a model other than the chat's own, or "" when it cannot.
+
+    ``llm.oneshot`` takes no "never fall back" option, so the sparkle asks this before it sends
+    chat history. Anything unknown counts as another route.
+    """
+    if not str(session_id or "").startswith("local-"):
+        return "this chat's own model could not be confirmed"
+    if not isinstance(config, dict):
+        return "the model settings could not be read"
+    auxiliary = config.get("auxiliary") or {}
+    task = (auxiliary.get(AUX_TASK) or {}) if isinstance(auxiliary, dict) else None
+    if not isinstance(task, dict):
+        return "the model settings could not be read"
+    if any(task.get(key) and str(task[key]).strip().lower() != "auto" for key in _ROUTE_KEYS):
+        return "auxiliary.enhance_prompt sets its own model route"
+    if config.get("fallback_providers") or config.get("fallback_model"):
+        return "fallback models are set up"
+    main = config.get("model")
+    provider = str((main.get("provider") if isinstance(main, dict) else "") or "").strip().lower()
+    if provider in ("", "auto"):
+        return "no main provider is chosen, so Hermes may pick one"
+    return ""
+
+
+def _chat_route(_params, *, session_id=None, **_kwargs) -> Dict[str, Any]:
+    from hermes_cli.config import load_config_readonly
+
+    why = _other_route(load_config_readonly(), session_id)
+    return {"pinned": not why, "why": why}
+
+
 def register(ctx) -> None:
     """Wire the tool + slash command into the running Hermes agent.
 
@@ -183,3 +219,7 @@ def register(ctx) -> None:
         handler=lambda raw: _slash_enhance(ctx, raw),
         args_hint="<prompt text>",
     )
+    # Without this method (older Hermes) the sparkle never sends chat history unless the user allows fallbacks.
+    add_rpc = getattr(ctx, "register_rpc", None)
+    if callable(add_rpc):
+        add_rpc("chat_route", _chat_route)

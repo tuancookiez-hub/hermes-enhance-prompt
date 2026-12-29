@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.3] — 2026-12-29
+
+### Fixed
+- **Recent chat stays on the chat's model.** With Read recent chat on, a failed call was retried without the chat, still carrying its last turns, and Hermes could also send the call to a fallback model. A call with chat text is now never retried without the chat. Before the chat is read, and again before the score, the sparkle checks that Hermes has no other route for the call. If it has one, or that cannot be confirmed, the draft is rewritten alone and the toast says why.
+
+### Added
+- **Allow fallback models** setting, off by default. Turn it on to let the recent turns also go to your fallback models or a model set under `auxiliary.enhance_prompt`.
+
+### Changed
+- The setting, README and catalog entry now say that the recent turns go out in two calls, the rewrite and the score.
+- Removed the leftover mention of the Extend button, which went away in 0.10.0.
+
 ## [0.11.2] — 2026-12-18
 
 ### Fixed
