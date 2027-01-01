@@ -1,5 +1,12 @@
 # Hermes Enhance Prompt
 
+[![MIT License](https://img.shields.io/github/license/tuancookiez-hub/hermes-enhance-prompt)](LICENSE)
+[![JavaScript](https://img.shields.io/github/languages/top/tuancookiez-hub/hermes-enhance-prompt)](https://github.com/tuancookiez-hub/hermes-enhance-prompt/search?l=javascript)
+[![Hermes plugin](https://img.shields.io/badge/Hermes-plugin-7C3AED)](https://hermes-agent.nousresearch.com)
+[![Release](https://img.shields.io/github/v/release/tuancookiez-hub/hermes-enhance-prompt)](https://github.com/tuancookiez-hub/hermes-enhance-prompt/releases/latest)
+[![last commit](https://img.shields.io/github/last-commit/tuancookiez-hub/hermes-enhance-prompt/main)](https://github.com/tuancookiez-hub/hermes-enhance-prompt/commits/main)
+[![check](https://img.shields.io/github/actions/workflow/status/tuancookiez-hub/hermes-enhance-prompt/check.yml?branch=main)](https://github.com/tuancookiez-hub/hermes-enhance-prompt/actions/workflows/check.yml)
+
 ![Hero banner](assets/hero-banner.png)
 
 Sparkle beside Send on [Hermes Desktop](https://hermes-agent.nousresearch.com). Click it to rewrite the composer draft. It does **not** send the message.
